@@ -35,10 +35,11 @@
     "shipper",
     "worldlord",
     "mayor",
+    "executor",
     "aprendizaje",
     "evidencia",
     "validación"
   ],
   "name": "dev-55d640b7110c8191885a58d703125b62",
-  "version": "1.5.0"
+  "version": "1.19.0"
 }
