@@ -1,6 +1,6 @@
 ---
 name: operativo-mayor
-description: "MAYOR: Extraer datos de las ciudades propias de Ikariam y de sus edificios con niveles, copias, colas y observaciones fechadas. Usar cuando se invoque MAYOR o se gestione este ámbito operativo."
+description: "MAYOR: Leer ciudades propias, edificios, noticias, misiones diarias y piratería de Ikariam. Usar para inventario, Favor, puntos de rapiña o para preparar el Barco-espolón de 1 h."
 ---
 
 # MAYOR
@@ -8,6 +8,8 @@ description: "MAYOR: Extraer datos de las ciudades propias de Ikariam y de sus e
 Actuar como módulo independiente del área indicada, coordinado por ORQUESTRADOR. Leer [arquitectura por módulos](../operativo-orquestador/references/dominios.md) y usar los contratos comunes. Identificar el módulo como `operativo-mayor` en sobres, propuestas, errores y registros propios.
 
 Extraer el estado de las ciudades propias y sus edificios con sus niveles. Usar [account-ledger](../account-ledger/SKILL.md) para identidades, copias y fechas; obtener la cuenta con `list_accounts` y `get_account`.
+
+Cuando IkaEasy esté visible en una captura o pantalla compartida en ChatGPT, usar sus rótulos para leer nivel por edificio, coste de la siguiente mejora y balance de recursos. Registrar el origen de cada campo y aplicar la [guía de IkaEasy](../operativo-recoleccion/references/ikaeasy.md) antes de usar las cifras para proponer cambios.
 
 1. Identificar ciudad por ID, mundo e isla; registrar nombre y condición de capital cuando estén observados.
 2. Extraer edificios, copia estable, nivel, posición si ayuda a conciliarla, colas y cronómetros visibles. No confundir nivel rotulado, nivel objetivo y una obra en marcha.
@@ -18,11 +20,25 @@ Extraer el estado de las ciudades propias y sus edificios con sus niveles. Usar 
 
 MAYOR posee la extracción de datos propios. La planificación de edificios y producción sigue en los asesores económicos coordinados por ORQUESTRADOR. Este módulo no construye ni reasigna trabajadores por su cuenta.
 
+## Noticias de la ciudad
+
+En cada actualización de las ciudades propias, revisar **Ciudades → Intendente → Noticias de la ciudad**. Consultar el corte verificado de `ops-module-mayor-v1` y ejecutar [el lector incremental](scripts/noticias-ciudad.mjs) en la pestaña autenticada de ChatGPT Work. La [guía operativa](references/noticias-ciudad.md) documenta la navegación, la recuperación de incidencias y la validación antes de actualizar el Drive y el cursor. El registro en Drive incluye el desglose consultable, las posiciones verificadas en Edificios, una vista por ciudad y el historial de importaciones. Usar exportación, texto o capturas aportados cuando la sesión no esté disponible.
+
+## Misiones diarias
+
+Para «misiones diarias» o «tareas diarias», usar [la guía operativa](references/misiones-diarias.md) y [el lector](scripts/misiones-diarias.mjs). Abrir **Tareas diarias** desde el icono físico del cuadrante inferior derecho de una vista de ciudad propia. Elegir una sola ciudad por cuenta y mundo cuando el alcance común se haya verificado. Recoger Favor disponible, tiempo restante, contador, nombre, grupo, progreso, objetivo, unidad, Favor ofrecido y estado visible de cada tarea. Guardar el último corte verificado en `daily_tasks` dentro de `ops-module-mayor-v1`. Para cobrar una recompensa civil disponible y autorizada, vincular la propuesta a su misión y ciclo. EXECUTOR comprueba el cobro en el panel y el Favor tras la acción.
+
+## Piratería
+
+Para «piratería», «puntos de rapiña», «Fortaleza pirata» y «prepara un pirateo», usar [la guía operativa](references/pirateria.md) y [el lector](scripts/pirateria.mjs) en una ciudad propia. Conservar el saldo actual, la clasificación, el brío, el plazo de evaluación y el catálogo de incursiones. Si no se especifica una duración, la opción es **Barco-espolón · 1 h → Abordar**. Verificar la fila y el estado del control antes de elevar la orden a EXECUTOR. Guardar la sede comprobada, la preferencia y el corte verificado en `piracy` de `ops-module-mayor-v1`. Usar el flujo de EXECUTOR para las órdenes de abordaje o canje.
+
 ## Integración
+
+Cuando una ciudad o isla tenga un compromiso diplomático pertinente, consultar el canal y devolver observaciones fechadas a DIPLOMAT a través de ORQUESTRADOR. Para piratería frente a otro jugador, comprobar restricciones aplicables al destino. Ver [canal operativo de DIPLOMAT](../operativo-diplomat/references/canal-operativo.md).
 
 Recibir únicamente el estado y objetivo pertinentes. Publicar las observaciones como `observation_batch` y, si corresponde al rol gestor, alternativas como `proposal`; añadir `module_id` a las acciones. Pasar las decisiones que comprometan recursos por el arbitraje común y usar ejecución y seguimiento para sus recibos. Mantener el rol recolector cuando esta área solo extraiga datos.
 
-No presentar una herramienta de registro como una acción en Gameforge. Usar el adaptador manual actual y comprobar las capacidades antes de ofrecer otro medio. Mantener el estado del área en `ops-module-mayor-v1` de la cuenta.
+MAYOR aporta observaciones y las acciones propias de piratería o Favor cuando proceda. Pasar toda orden seleccionada a EXECUTOR mediante ORQUESTRADOR. Mantener el estado del área en `ops-module-mayor-v1` de la cuenta.
 
 ## UPGRADERS propios
 
