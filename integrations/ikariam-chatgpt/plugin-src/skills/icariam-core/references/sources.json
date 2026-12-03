@@ -406,16 +406,5 @@
     "kind": "official",
     "access": "retrieved_or_indexed",
     "checked_at": "2026-11-20"
-  },
-  {
-    "id": "s52",
-    "title": "Drive compartido del grupo: progresión y dominancia insular",
-    "url": "https://example.invalid/private-ikariam-drive",
-    "kind": "user_shared_drive",
-    "access": "reference_only_content_not_retrieved",
-    "added_at": "2026-11-24",
-    "checked_at": "2026-11-24",
-    "description": "Carpeta aportada por el usuario para compartir con sus amigos archivos de su progresión en Ikariam y coordinación para la dominancia insular.",
-    "notes": "Enlace registrado como referencia. El intento de lectura web no recuperó el contenido; permisos sin verificar. No implica importación ni sincronización automática."
   }
 ]

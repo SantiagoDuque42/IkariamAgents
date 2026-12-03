@@ -12,6 +12,8 @@ Análisis propio: botín esperado menos coste de bajas, mantenimiento y ocupaci�
 
 Icariam permite preparar decisiones y llevar el registro de estas actividades a partir de datos aportados; no ejecuta ciclos repetitivos dentro del juego.
 
+En la interfaz de Atlas, seguir [la ruta de MAYOR para la Fortaleza pirata](../../operativo-mayor/references/pirateria.md) para consultar el saldo, los controles y la incursión predeterminada.
+
 ## Fuentes
 
 - [Fortaleza pirata](https://ikariam.fandom.com/wiki/Building%3APirate_Fortress)
