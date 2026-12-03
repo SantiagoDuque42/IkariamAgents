@@ -17,11 +17,40 @@ Gestionar el inventario de espías, capacidad y nivel de escondites, espías en 
 
 SPY posee el estado de espionaje. Los movimientos de tropas pertenecen a GENERAL y las comunicaciones a DIPLOMAT.
 
+## Revisar la cola y responder consultas
+
+Usar el [flujo operativo de SPY](references/flujo-operativo.md). Leer la ficha
+`ops-module-spy-v1` y su revisión. Cuando la petición se refiera a farmeos o
+a revisar candidatos, refrescar `candidate_source` mediante Google Sheets y
+actualizar `state.targets`. Mantener el historial y volver a verificar una
+identidad o acuerdo cuando cambien los datos que lo sustentan.
+
+Para una consulta concreta, ordenar las comprobaciones por su capacidad de
+cambiar la decisión. Revisar informes vigentes antes de preparar una misión.
+Para el protocolo «Aviso de ataque», devolver a GENERAL los hechos
+útiles disponibles y considerar una misión si la respuesta puede cambiar y
+su informe se espera antes del impacto. Citar la hora y fuente de cada hecho.
+
+Cruzar la nueva misión con DIPLOMAT usando el alcance `espionage/spy` y
+el estado del mismo corte. Reutilizar una misión en curso o una propuesta del
+mismo ciclo para consultas equivalentes. Conservar el resultado incierto
+para conciliación. ORQUESTRADOR arbitra los límites defensivos y la
+disponibilidad de origen. EXECUTOR reevalúa identidad, plazo y revisión
+diplomática antes de despachar una orden autorizada.
+
+Con Python, usar [spy.py](scripts/spy.py) para importar, estimar reservas,
+planificar y medir con las entradas descritas en el flujo. Si el ejecutor
+local no está disponible, aplicar el mismo procedimiento con el registro de
+la cuenta y el canal de DIPLOMAT. Al conciliar, registrar el efecto sobre
+la decisión y actualizar las métricas por misión y riesgo observado.
+
 ## Integración
+
+Antes de proponer una misión contra un jugador o sus ciudades, consultar el canal por identidad y alcance. Derivar a DIPLOMAT los conflictos con acuerdos vigentes. Ver [canal operativo de DIPLOMAT](../operativo-diplomat/references/canal-operativo.md).
 
 Recibir únicamente el estado y objetivo pertinentes. Publicar las observaciones como `observation_batch` y, si corresponde al rol gestor, alternativas como `proposal`; añadir `module_id` a las acciones. Pasar las decisiones que comprometan recursos por el arbitraje común y usar ejecución y seguimiento para sus recibos. Mantener el rol recolector cuando esta área solo extraiga datos.
 
-No presentar una herramienta de registro como una acción en Gameforge. Usar el adaptador manual actual y comprobar las capacidades antes de ofrecer otro medio. Mantener el estado del área en `ops-module-spy-v1` de la cuenta.
+SPY aporta la misión con destino, espías y plazo. EXECUTOR despacha las órdenes elegibles mediante ORQUESTRADOR y verifica el cambio en el Escondite o en los informes disponibles. Mantener el estado del área en `ops-module-spy-v1` de la cuenta.
 
 ## UPGRADERS propios
 
