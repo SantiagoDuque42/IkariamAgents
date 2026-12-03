@@ -9,6 +9,8 @@ import math
 from pathlib import Path
 import sys
 
+from diplomacy import CHANNEL_REVISION, assess
+
 BASE = Path(__file__).resolve().parents[1]
 
 
@@ -164,7 +166,10 @@ def check_plan(snapshot, decision, now, max_age_minutes=None):
         owner = action.get("module_id")
         if owner and routing.get(action["domain"]) != owner:
             errors.append("wrong_domain_owner: " + aid)
-        if owner in {"operativo-mayor", "operativo-worldlord"} and any(action["claims"].values()):
+        read_only_domain = owner == "operativo-worldlord" or (
+            owner == "operativo-mayor" and action["domain"] == "city"
+        )
+        if read_only_domain and any(action["claims"].values()):
             errors.append("collector_cannot_commit: " + aid)
         if aid in action_ids:
             errors.append("duplicate_action_id: " + aid)
@@ -172,6 +177,18 @@ def check_plan(snapshot, decision, now, max_age_minutes=None):
             errors.append("duplicate_idempotency_key: " + key)
         if aid in confirmed or key in issued:
             errors.append("reconciliation_required: " + aid)
+        if action["domain"] == "espionage" and "diplomacy" not in action:
+            errors.append("diplomacy_context_missing: " + aid)
+        if "diplomacy" in action:
+            if CHANNEL_REVISION not in s["revisions"]:
+                errors.append("diplomacy_revision_missing: " + aid)
+            else:
+                review = assess(
+                    s["entities"].get("diplomacy"), action, snapshot["account_id"], snapshot["world"],
+                    action["diplomacy"].get("planned_at", now),
+                )
+                if review["status"] != "clear":
+                    errors.append("diplomacy_" + review["status"] + ": " + aid + ": " + ", ".join(review["reasons"]))
         if not action["costs_known"]:
             errors.append("unknown_cost: " + aid)
         for dependency in action["depends_on"]:
