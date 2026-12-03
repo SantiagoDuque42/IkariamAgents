@@ -18,6 +18,7 @@ integrations/ikariam-chatgpt/data/*
 !integrations/ikariam-chatgpt/data/knowledge.json
 !integrations/ikariam-chatgpt/data/combat-units.json
 !integrations/ikariam-chatgpt/data/combat-examples.json
+!integrations/ikariam-chatgpt/data/barbarian-villages.json
 !integrations/ikariam-chatgpt/data/combat-catalog-review.json
 !integrations/ikariam-chatgpt/data/atlas-map.json
 !integrations/ikariam-chatgpt/data/atlas-players.json

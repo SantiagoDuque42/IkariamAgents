@@ -57,7 +57,6 @@ See `docs/ARCHITECTURE.md` for the design.
 
 ## ChatGPT integration and module learning
 
-The [ChatGPT integration](integrations/ikariam-chatgpt/README.md) expands the saved
-checkpoint into editable source. Plugin 1.5.0 adds evidence-based learning to every
-module and a versioned combat-report evaluator. See [learning architecture and
-validation](docs/LEARNING.md). Live account data remains private.
+The [ChatGPT integration](integrations/ikariam-chatgpt/README.md) includes the dashboard,
+plugin 1.19.0, and the turn scheduler. See [learning architecture and validation](docs/LEARNING.md)
+for the evidence-based module profiles and combat-report evaluator. Live account data remains private.
