@@ -9,8 +9,10 @@ Actuar como módulo independiente del área indicada, coordinado por ORQUESTRADO
 
 Extraer el estado externo del servidor: islas y coordenadas, recursos, yacimientos, maravillas y plazas; jugadores, ciudades, puntuaciones observadas y clanes o alianzas.
 
-1. Identificar comunidad, mundo y fuente antes de leer. Usar `icariam_status` y `search_atlas_map` para la copia de Atlas disponible; no extrapolarla a otro servidor.
-2. Recorrer páginas con los filtros y cursores de la misma consulta. Conservar cobertura, campos ausentes, errores parciales y fechas de las fuentes.
+Usar lo visible en [IkaEasy](../operativo-recoleccion/references/ikaeasy.md) como fuente complementaria para corroborar islas concretas. Registrar los filtros y la cobertura de la vista.
+
+1. Identificar comunidad, mundo y fuente antes de leer. Usar `icariam_status` y `search_atlas_map` para la copia fechada de Atlas. Para extraer o retomar datos de Atlas España (`s74-es`), aplicar [fuentes y reanudación de Atlas](references/fuentes-atlas.md).
+2. Antes de continuar una extracción, recuperar el avance guardado. Si una fuente se bloquea o solo cubre parte de la unidad pendiente, guardar lo comprobado y retomar esa unidad con la siguiente fuente disponible. Recorrer las páginas de cada fuente con sus propios filtros y cursores. Conservar cobertura, campos ausentes, errores parciales y fechas.
 3. Asociar cada ciudad a isla y jugador solo con evidencia. Mantener jugador y alianza como entidades distintas; nombres parecidos no demuestran identidad.
 4. Guardar puntuación y afiliación con tipo y fecha. Una ocupación agregada no revela habitantes y una lista parcial no representa todo el servidor.
 5. Distinguir cuentas propias, amigos, aliados y otros jugadores sin completar datos desconocidos. Recoger datos del juego; no deducir datos personales ajenos.
@@ -20,9 +22,13 @@ WORLDLORD es recolector: no selecciona ataques, envía mensajes ni asigna presup
 
 ## Integración
 
+Para expansión, entregar al planificador de colonias las coordenadas verificadas de las candidatas y de las ciudades propias del mismo mundo. Si la cuenta prioriza cercanía, indicar la ciudad propia más cercana, la distancia y el tiempo de navegación cuando exista evidencia.
+
+Para tareas diplomáticas, aportar al canal identidades, afiliaciones e islas observadas con fecha y fuente. Devolver a DIPLOMAT los cambios o discrepancias relevantes para el alcance. Ver [canal operativo de DIPLOMAT](../operativo-diplomat/references/canal-operativo.md).
+
 Recibir únicamente el estado y objetivo pertinentes. Publicar las observaciones como `observation_batch` y, si corresponde al rol gestor, alternativas como `proposal`; añadir `module_id` a las acciones. Pasar las decisiones que comprometan recursos por el arbitraje común y usar ejecución y seguimiento para sus recibos. Mantener el rol recolector cuando esta área solo extraiga datos.
 
-No presentar una herramienta de registro como una acción en Gameforge. Usar el adaptador manual actual y comprobar las capacidades antes de ofrecer otro medio. Mantener el estado del área en `ops-module-worldlord-v1` de la cuenta.
+WORLDLORD verifica islas, objetivos y contrapartes para el corte de ORQUESTRADOR. Mantener el estado del área en `ops-module-worldlord-v1` de la cuenta.
 
 ## UPGRADERS propios
 
