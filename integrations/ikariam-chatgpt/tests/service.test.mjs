@@ -50,6 +50,11 @@ test('El plugin expone el catálogo y comparte las reglas de ambos modos del sim
  assert.deepEqual(result,await runTool('simulate_battle',input,'owner-a'));
  await assert.rejects(runTool('simulate_battle',{...input,
   sides:[{army:{hoplite:60}},input.sides[1]]},'owner-a'),reject('unknown_unit'));
+ const reinforced=await runTool('simulate_battle',{...input,
+  reinforcements:[{round:2,side:'attack',army:{rocket_ship:5}}]},'owner-a');
+ assert.deepEqual(reinforced.rounds[1].reinforcements,[{rocket_ship:5},{}]);
+ await assert.rejects(runTool('simulate_battle',{...input,
+  reinforcements:[{round:2,side:'defense',army:{hoplite:8}}]},'owner-a'),reject('unknown_unit'));
 });
 
 test('El mapa ficticio conserva cobertura, distingue fichas ausentes y filtra por coordenadas', async()=>{

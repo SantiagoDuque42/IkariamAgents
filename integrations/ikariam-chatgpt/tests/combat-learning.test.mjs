@@ -45,6 +45,18 @@ test('ranged substitutes use slingers before archers, preserving RCL priority',(
   assert.equal(result.rounds[0].sides[0].formations.ranged.archer,90);
 });
 
+test('land front forms complete heavy infantry slots before using partial ones',()=>{
+  const scenario={mode:'land',units:land,fieldLevel:25,maxRounds:1};
+  const result=simulateCombat({...scenario,sides:[
+    {army:{hoplite:225,'steam-giant':70}},{army:{hoplite:350}},
+  ]});
+  const {front,reserve}=result.rounds[0].sides[0].formations;
+  assert.deepEqual(front,{hoplite:200,'steam-giant':48});
+  assert.equal(reserve.hoplite,25);
+  const withoutGiants=simulateCombat({...scenario,sides:[{army:{hoplite:225}},{army:{hoplite:350}}]});
+  assert.equal(withoutGiants.rounds[0].sides[0].formations.front.hoplite,225);
+});
+
 function fixture(){
   const scenario={mode:'land',units:land,fieldLevel:1,maxRounds:1,seed:8,
     sides:[{army:{hoplite:30}},{army:{hoplite:30}}]};
@@ -83,6 +95,19 @@ test('reports used for development cannot reappear in holdout',()=>{
   const a=fixture();a.provenance.partition='development';
   const b=fixture();b.id='different-id-same-report';
   assert.throws(()=>reviewCombatReports([a,b]),/development_holdout_leak/);
+});
+
+test('comparator expects new types only from the round they enter the battle',()=>{
+  const item=fixture();
+  item.scenario.reinforcements=[
+    {round:2,side:'attack',army:{swordsman:12}},
+    {round:3,side:'attack',army:{mortar:7}},
+  ];
+  const result=simulateCombat({...item.scenario,maxRounds:2});
+  item.observed={round:2,remaining:result.rounds[1].sides.map(side=>({...side.remaining}))};
+  assert.equal(compareBattleReport(item).remainingUnitsMAE,0);
+  delete item.observed.remaining[0].swordsman;
+  assert.throws(()=>compareBattleReport(item),/partial_report_counts/);
 });
 
 test('catalog review fingerprint matches public statistics without certifying inherited values',()=>{

@@ -33,7 +33,8 @@ class OperationalTests(unittest.TestCase):
     def test_module_registry_is_acyclic_and_sources_exist(self):
         registry = kernel.read_json(BASE / "references/modulos.json")
         order = kernel.validate_registry(registry)
-        self.assertEqual(len(order), 14)
+        self.assertEqual(len(order), 15)
+        self.assertLess(order.index("operativo-estado"), order.index("operativo-simulador"))
         self.assertLess(order.index("operativo-estado"), order.index("operativo-arbitraje"))
         registry["modules"][0]["depends_on"] = ["operativo-seguimiento"]
         with self.assertRaisesRegex(ValueError, "cyclic_dependency"):

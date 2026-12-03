@@ -33,7 +33,9 @@ class ModuleUpgraderTests(unittest.TestCase):
         names = {m["display_name"] for m in registry["domain_modules"]}
         self.assertEqual(names, {"SPY", "DIPLOMAT", "GENERAL", "INVESTIGATOR", "SHIPPER", "WORLDLORD", "MAYOR"})
         self.assertEqual(registry["controller"]["name"], "ORQUESTRADOR")
-        self.assertEqual(len(validate_registry(registry)), 14)
+        order = validate_registry(registry)
+        self.assertEqual(len(order), 15)
+        self.assertIn("operativo-simulador", order)
         all_modules = registry["modules"] + registry["domain_modules"]
         state_ids = [m["upgraders"]["debugger"]["state_entry_id"] for m in all_modules]
         self.assertEqual(len(state_ids), len(set(state_ids)))
