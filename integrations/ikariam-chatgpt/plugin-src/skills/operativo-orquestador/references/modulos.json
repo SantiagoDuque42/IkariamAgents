@@ -1,14 +1,14 @@
 {
   "schema_version": "1.0.0",
   "family": "modulos-operativos",
-  "updated_at": "2026-11-24",
+  "updated_at": "2026-12-02",
   "description": "Flujos coordinados por el agente y contratos locales; sin proceso residente de automatización.",
   "defaults": {
     "horizon_hours": 12,
     "review_hours": 6,
     "planning_max_age_minutes": 360,
     "execution_max_age_minutes": 30,
-    "execution_mode": "manual",
+    "execution_mode": "authorized_adapter",
     "objective": "rapid_growth",
     "game_connection": false,
     "scheduled": false
@@ -16,7 +16,7 @@
   "modules": [
     {
       "id": "operativo-orquestador",
-      "version": "1.2.0",
+      "version": "1.6.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -26,10 +26,12 @@
       "inputs": [
         "request",
         "config",
-        "cycle"
+        "cycle",
+        "diplomacy_context_if_relevant"
       ],
       "outputs": [
-        "cycle"
+        "cycle",
+        "handoff_checkpoint_if_needed"
       ],
       "effects": [
         "read",
@@ -151,7 +153,8 @@
       ],
       "inputs": [
         "observation_batch",
-        "reservations"
+        "reservations",
+        "diplomacy_context_if_relevant"
       ],
       "outputs": [
         "snapshot"
@@ -203,8 +206,80 @@
       }
     },
     {
-      "id": "operativo-deliberacion",
+      "id": "operativo-simulador",
       "version": "1.2.0",
+      "contract_version": "1.0.0",
+      "status": "available",
+      "implementation": "agent_workflow",
+      "skill_path": "skills/operativo-simulador/SKILL.md",
+      "stage": "project",
+      "depends_on": [
+        "operativo-estado"
+      ],
+      "inputs": [
+        "snapshot",
+        "observed_series_and_domain_fields",
+        "observation_batch_from_every_game_access",
+        "known_events",
+        "horizon",
+        "previous_projection_if_available"
+      ],
+      "outputs": [
+        "simulation_projection",
+        "simulation_feedback_if_comparable",
+        "anchor_updates_for_estado",
+        "rate_calibration_candidate_if_validated"
+      ],
+      "effects": [
+        "read",
+        "calculate",
+        "write_journal"
+      ],
+      "tools": [
+        "get_account",
+        "get_history",
+        "calculate",
+        "save_entry"
+      ],
+      "display_name": "SIMULADOR",
+      "role": "shared_service",
+      "upgraders": {
+        "debugger": {
+          "enabled": true,
+          "state_entry_id": "ops-debugger-operativo-simulador-v1",
+          "scope": [
+            "account_id",
+            "world",
+            "module_id"
+          ],
+          "max_steps_without_progress": 20,
+          "same_failure_limit": 2,
+          "same_operation_limit": 3,
+          "history_window": 6,
+          "unknown_outcome": "reconcile_before_retry"
+        },
+        "learner": {
+          "enabled": true,
+          "state_entry_id": "ops-learner-operativo-simulador-v1",
+          "scope": [
+            "account_id",
+            "world",
+            "module_id"
+          ],
+          "ask_user_on_relevant_error": false,
+          "deduplicate_questions": true,
+          "require_user_answer": false,
+          "verify_game_mechanics": true,
+          "research_before_question": true,
+          "require_answer_for_preferences": true,
+          "profile_id": "operativo-simulador",
+          "claim_contract": "learning_claim_v1"
+        }
+      }
+    },
+    {
+      "id": "operativo-deliberacion",
+      "version": "1.3.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -215,7 +290,9 @@
       ],
       "inputs": [
         "snapshot",
-        "objective"
+        "objective",
+        "diplomacy_context_if_relevant",
+        "simulation_projection_if_available"
       ],
       "outputs": [
         "proposal"
@@ -268,7 +345,7 @@
     },
     {
       "id": "operativo-arbitraje",
-      "version": "1.2.0",
+      "version": "1.5.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -279,14 +356,14 @@
       ],
       "inputs": [
         "snapshot",
-        "proposal"
+        "proposal",
+        "diplomacy_context_if_relevant"
       ],
       "outputs": [
         "decision"
       ],
       "effects": [
-        "read",
-        "reserve"
+        "read"
       ],
       "tools": [
         "get_account",
@@ -330,7 +407,7 @@
     },
     {
       "id": "operativo-ejecucion",
-      "version": "1.2.0",
+      "version": "1.6.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -340,23 +417,29 @@
         "operativo-arbitraje"
       ],
       "inputs": [
+        "snapshot",
         "decision",
         "authorization",
-        "reservations"
+        "reservations",
+        "execution_context",
+        "diplomacy_context_if_relevant"
       ],
       "outputs": [
+        "preflight",
         "receipt"
       ],
       "effects": [
         "read",
-        "manual_dispatch",
+        "reserve",
+        "dispatch",
+        "manual_dispatch_on_request",
         "write_journal"
       ],
       "tools": [
         "get_account",
         "save_entry"
       ],
-      "display_name": "execute",
+      "display_name": "EXECUTOR",
       "role": "shared_service",
       "upgraders": {
         "debugger": {
@@ -390,11 +473,24 @@
           "profile_id": "operativo-ejecucion",
           "claim_contract": "learning_claim_v1"
         }
+      },
+      "handoff": {
+        "from": "operativo-orquestador",
+        "decision_producer": "operativo-arbitraje",
+        "decision_status": "selected",
+        "result_to": "operativo-seguimiento",
+        "adapter": "authorized-game",
+        "validation_script": "skills/operativo-ejecucion/scripts/executor.py",
+        "evidence_adapters": [
+          "work-browser-evidence",
+          "supplied-evidence"
+        ],
+        "manual_adapter": "manual-game"
       }
     },
     {
       "id": "operativo-seguimiento",
-      "version": "1.2.0",
+      "version": "1.5.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -405,11 +501,14 @@
       ],
       "inputs": [
         "receipt",
-        "observation_batch"
+        "observation_batch",
+        "diplomacy_context_if_relevant",
+        "simulation_projection_if_available"
       ],
       "outputs": [
         "cycle",
-        "observation_batch"
+        "observation_batch",
+        "simulation_feedback_if_comparable"
       ],
       "effects": [
         "read",
@@ -505,6 +604,16 @@
       "prerequisite": "Acceso comprobado al archivo concreto mediante conector disponible"
     },
     {
+      "id": "work-browser-evidence",
+      "status": "available",
+      "mode": "read",
+      "capabilities": [
+        "collect"
+      ],
+      "tools": [],
+      "prerequisite": "Herramienta de navegador en Work y acceso comprobado en la sesión a la pestaña seleccionada por el usuario. Solo lectura puntual de la interfaz visible."
+    },
+    {
       "id": "manual-game",
       "status": "available",
       "mode": "manual",
@@ -514,11 +623,12 @@
         "reconcile"
       ],
       "tools": [],
-      "prerequisite": "El jugador ejecuta en la interfaz y aporta evidencia"
+      "prerequisite": "Entrega manual solicitada expresamente. Orden autorizada, registrada y conciliada por EXECUTOR.",
+      "execution_mode": "manual"
     },
     {
       "id": "authorized-game",
-      "status": "planned",
+      "status": "conditional",
       "mode": "read_write",
       "capabilities": [
         "discover_capabilities",
@@ -528,7 +638,8 @@
         "reconcile"
       ],
       "tools": [],
-      "prerequisite": "Conector de juego disponible, autorizado y verificado"
+      "prerequisite": "Interfaz interactiva de ChatGPT Work, sesión de cuenta y mundo verificada y acción cubierta por la autorización.",
+      "execution_mode": "authorized_adapter"
     }
   ],
   "persistence": {
@@ -574,9 +685,33 @@
     "learner": {
       "kind": "note",
       "entry_id": "ops-learner-{module_id}-v1"
+    },
+    "diplomacy": {
+      "kind": "note",
+      "entry_id": "ops-module-diplomat-v1"
+    },
+    "handoff_checkpoint": {
+      "kind": "report",
+      "entry_id": "ops-handoff-{cycle_id}-{cut_key}"
+    },
+    "simulation_index": {
+      "kind": "note",
+      "entry_id": "ops-module-simulador-v1"
+    },
+    "simulation_projection": {
+      "kind": "report",
+      "entry_id": "ops-sim-proj-{projection_id}"
+    },
+    "simulation_feedback": {
+      "kind": "report",
+      "entry_id": "ops-sim-feedback-{feedback_id}"
+    },
+    "simulation_observation": {
+      "kind": "report",
+      "entry_id": "ops-observation-{batch_id}"
     }
   },
-  "architecture_version": "1.1.0",
+  "architecture_version": "1.4.0",
   "controller": {
     "id": "operativo-orquestador",
     "name": "ORQUESTRADOR",
@@ -588,7 +723,7 @@
     {
       "id": "operativo-spy",
       "display_name": "SPY",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -601,7 +736,10 @@
       "inputs": [
         "snapshot",
         "spy_state",
-        "objective"
+        "objective",
+        "diplomacy_context_if_relevant",
+        "spy_requests",
+        "mission_options"
       ],
       "outputs": [
         "observation_batch",
@@ -611,7 +749,6 @@
       "effects": [
         "read",
         "propose",
-        "manual_dispatch",
         "reconcile"
       ],
       "tools": [
@@ -625,7 +762,8 @@
       ],
       "context_from": [
         "operativo-mayor",
-        "operativo-worldlord"
+        "operativo-worldlord",
+        "operativo-diplomat"
       ],
       "state_entry_id": "ops-module-spy-v1",
       "upgraders": {
@@ -665,7 +803,7 @@
     {
       "id": "operativo-diplomat",
       "display_name": "DIPLOMAT",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -679,17 +817,19 @@
         "snapshot",
         "messages",
         "known_agreements",
-        "communication_goal"
+        "communication_goal",
+        "user_diplomatic_instructions"
       ],
       "outputs": [
         "observation_batch",
         "proposal",
-        "receipt"
+        "receipt",
+        "diplomacy_context",
+        "diplomatic_follow_up"
       ],
       "effects": [
         "read",
         "propose",
-        "manual_dispatch",
         "reconcile"
       ],
       "tools": [
@@ -743,7 +883,7 @@
     {
       "id": "operativo-general",
       "display_name": "GENERAL",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -758,7 +898,8 @@
         "army",
         "military_fleet",
         "battle_reports",
-        "objective"
+        "objective",
+        "diplomacy_context_if_relevant"
       ],
       "outputs": [
         "observation_batch",
@@ -768,7 +909,6 @@
       "effects": [
         "read",
         "propose",
-        "manual_dispatch",
         "reconcile"
       ],
       "tools": [
@@ -785,7 +925,8 @@
       ],
       "context_from": [
         "operativo-mayor",
-        "operativo-worldlord"
+        "operativo-worldlord",
+        "operativo-diplomat"
       ],
       "state_entry_id": "ops-module-general-v1",
       "upgraders": {
@@ -825,7 +966,7 @@
     {
       "id": "operativo-investigator",
       "display_name": "INVESTIGATOR",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -839,7 +980,8 @@
         "snapshot",
         "research",
         "religious_state",
-        "objective"
+        "objective",
+        "diplomacy_context_if_relevant"
       ],
       "outputs": [
         "observation_batch",
@@ -849,7 +991,6 @@
       "effects": [
         "read",
         "propose",
-        "manual_dispatch",
         "reconcile"
       ],
       "tools": [
@@ -865,7 +1006,8 @@
       ],
       "context_from": [
         "operativo-mayor",
-        "operativo-worldlord"
+        "operativo-worldlord",
+        "operativo-diplomat"
       ],
       "state_entry_id": "ops-module-investigator-v1",
       "upgraders": {
@@ -905,7 +1047,7 @@
     {
       "id": "operativo-shipper",
       "display_name": "SHIPPER",
-      "version": "1.1.0",
+      "version": "1.4.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -919,7 +1061,9 @@
         "snapshot",
         "merchant_fleet",
         "shipments",
-        "needs"
+        "simulation_projection_if_own_destination",
+        "needs",
+        "diplomacy_context_if_relevant"
       ],
       "outputs": [
         "observation_batch",
@@ -929,7 +1073,6 @@
       "effects": [
         "read",
         "propose",
-        "manual_dispatch",
         "reconcile"
       ],
       "tools": [
@@ -944,7 +1087,9 @@
       ],
       "context_from": [
         "operativo-mayor",
-        "operativo-worldlord"
+        "operativo-worldlord",
+        "operativo-diplomat",
+        "operativo-simulador"
       ],
       "state_entry_id": "ops-module-shipper-v1",
       "upgraders": {
@@ -984,7 +1129,7 @@
     {
       "id": "operativo-worldlord",
       "display_name": "WORLDLORD",
-      "version": "1.1.0",
+      "version": "1.3.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -997,7 +1142,8 @@
       "inputs": [
         "server_identity",
         "map_sources",
-        "coverage"
+        "coverage",
+        "diplomacy_context_if_relevant"
       ],
       "outputs": [
         "observation_batch"
@@ -1015,7 +1161,9 @@
       "owns": [
         "world"
       ],
-      "context_from": [],
+      "context_from": [
+        "operativo-diplomat"
+      ],
       "state_entry_id": "ops-module-worldlord-v1",
       "upgraders": {
         "debugger": {
@@ -1054,7 +1202,7 @@
     {
       "id": "operativo-mayor",
       "display_name": "MAYOR",
-      "version": "1.1.0",
+      "version": "1.4.0",
       "contract_version": "1.0.0",
       "status": "available",
       "implementation": "agent_workflow",
@@ -1067,24 +1215,32 @@
       "inputs": [
         "account_identity",
         "city_sources",
-        "registered_cities"
+        "registered_cities",
+        "diplomacy_context_if_relevant"
       ],
       "outputs": [
-        "observation_batch"
+        "observation_batch",
+        "proposal_if_piracy_or_daily_tasks"
       ],
       "effects": [
         "read",
-        "produce_observations"
+        "produce_observations",
+        "propose"
       ],
       "tools": [
         "list_accounts",
         "get_account",
-        "get_history"
+        "get_history",
+        "save_entry"
       ],
       "owns": [
-        "city"
+        "city",
+        "daily_tasks",
+        "piracy"
       ],
-      "context_from": [],
+      "context_from": [
+        "operativo-diplomat"
+      ],
       "state_entry_id": "ops-module-mayor-v1",
       "upgraders": {
         "debugger": {
@@ -1132,7 +1288,9 @@
     "religion": "operativo-investigator",
     "logistics": "operativo-shipper",
     "world": "operativo-worldlord",
-    "city": "operativo-mayor"
+    "city": "operativo-mayor",
+    "daily_tasks": "operativo-mayor",
+    "piracy": "operativo-mayor"
   },
   "learning": {
     "skill_path": "skills/learning-engine/SKILL.md",

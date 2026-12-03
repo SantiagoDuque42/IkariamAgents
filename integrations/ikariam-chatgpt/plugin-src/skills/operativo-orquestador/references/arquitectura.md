@@ -1,8 +1,6 @@
 # Arquitectura de módulos operativos
 
-La organización principal del plugin es ORQUESTRADOR con SPY, DIPLOMAT, GENERAL, INVESTIGATOR, SHIPPER, WORLDLORD y MAYOR como áreas independientes. Leer [módulos por área](dominios.md) para sus límites y [UPGRADERS](upgraders.md) para los Debugger y Learner propios de cada uno. La tabla siguiente describe los servicios internos que comparten esas áreas.
-
-La capa principal usa los nombres definidos por el usuario: ORQUESTRADOR, SPY, DIPLOMAT, GENERAL, INVESTIGATOR, SHIPPER, WORLDLORD y MAYOR. Leer [módulos por área](dominios.md) para su propiedad, invocación y coordinación. Cada módulo incorpora sus propios [Debugger y Learner](upgraders.md). Las etapas descritas a continuación son servicios internos comunes.
+ORQUESTRADOR coordina SPY, DIPLOMAT, GENERAL, INVESTIGATOR, SHIPPER, WORLDLORD y MAYOR como [áreas independientes](dominios.md). Cada módulo conserva sus propios [Debugger y Learner](upgraders.md).
 
 Versión del contrato: 1.0.0. Familia incorporada el 24/11/2026. El registro ejecutable de capacidades está en modulos.json.
 
@@ -13,28 +11,33 @@ flowchart TD
     O["Orquestación"] --> C["Recolección"]
     C --> S["Estado común"]
     S --> D["Deliberación por dominio"]
+    S --> M["SIMULADOR"]
+    M -->|"Previsión si hay datos"| D
     D --> A["Arbitraje"]
-    A --> E["Ejecución"]
+    A -->|"ORQUESTRADOR entrega la decisión autorizada"| E["EXECUTOR"]
     E --> R["Seguimiento"]
     R --> S
     R --> O
 ```
 
-El orquestador coordina el ciclo. Los recolectores aportan observaciones; el normalizador conserva hechos y antigüedad; los asesores calculan alternativas; el árbitro selecciona un conjunto viable; el ejecutor despacha por una capacidad real; el seguimiento compara resultados y actualiza hechos. Esas responsabilidades pueden crecer de forma independiente.
+ORQUESTRADOR coordina el ciclo. Los recolectores aportan observaciones y el normalizador conserva hechos y antigüedad. Los asesores calculan alternativas. ORQUESTRADOR elige un conjunto viable con arbitraje y entrega la decisión a EXECUTOR dentro del alcance autorizado. EXECUTOR reserva y despacha las órdenes elegibles por la interfaz interactiva. SEGUIMIENTO concilia las evidencias y las incorpora al siguiente corte.
 
 | Módulo | Entrada | Salida | Efectos admitidos |
 | --- | --- | --- | --- |
 | operativo-orquestador | Petición, configuración y último ciclo | cycle | Diario y configuración |
 | operativo-recoleccion | Fuentes identificadas | observation_batch | Lectura |
 | operativo-estado | observation_batch, revisiones y reservas | snapshot | Observaciones consolidadas |
-| operativo-deliberacion | snapshot y objetivo | proposal por dominio | Cálculos y alternativas |
-| operativo-arbitraje | snapshot y propuestas | decision | Selección; compromisos al aceptar ejecución |
-| operativo-ejecucion | decision, estado y alcance autorizado | receipt | Despacho manual actual |
+| SIMULADOR (`operativo-simulador`) | snapshot, series observadas, eventos y horizonte | previsión, cobertura y contraste al recibir observaciones | Cálculo y diario de previsiones |
+| operativo-deliberacion | snapshot, objetivo y previsión disponible | proposal por dominio | Cálculos y alternativas |
+| operativo-arbitraje | snapshot y propuestas | decision | Selección de acciones por prioridad |
+| EXECUTOR (`operativo-ejecucion`) | snapshot, decision arbitrada, estado y alcance autorizado | Siguiente orden lista, bloqueos y receipt | Reserva, despacho por la interfaz de Work y verificación con evidencia del juego |
 | operativo-seguimiento | receipt y nueva evidencia | cycle, nuevos lotes | Conciliación y liberación de compromisos |
 
 Las dependencias del registro describen el orden de una iteración y forman un grafo sin ciclos. La realimentación de seguimiento abre la siguiente iteración; no es una dependencia circular de carga.
 
 ## Plano común de datos
+
+El [registro de entregas](coordinacion.md) comparte los IDs del corte y valida las revisiones de cada resultado. Si falla una etapa, conservan vigencia sus salidas parciales válidas y las de etapas independientes. SIMULADOR devuelve una salida opcional y no es una dependencia obligatoria de deliberación.
 
 Usar sobres con schema_version, kind, id, account_id, world, created_at, producer y data. Separar las siguientes identidades:
 
@@ -66,7 +69,7 @@ Cada budget conserva observed_quantity, reserved_quantity, floor_quantity, obser
 
 No crear un presupuesto para un saldo desconocido. Los recursos futuros permanecen condicionados. Una acción presupuestada exige costes conocidos. Consumir de forma conservadora el mismo presupuesto durante todo el ciclo; la reutilización de una cola o barco requiere un corte nuevo. La extensión futura de reservas por intervalos deberá considerar salida, carga, llegada y retorno.
 
-Una propuesta no consume presupuesto. Al autorizar su ejecución se reservan sus claims en el estado central con comparación de revisión. No hay transacción multi-registro en las herramientas actuales: el coordinador es único para ese registro y vuelve a leerlo antes de emitir instrucciones.
+Una propuesta queda disponible para revisión. Al preparar la entrega de una orden autorizada, EXECUTOR guarda sus `claims` y su intención en el mismo cambio del estado central con comparación de revisión. Cada despacho se prepara de forma secuencial desde ORQUESTRADOR. Después de cada acción, EXECUTOR verifica el cambio y el coordinador revalida el resto del turno.
 
 ## Adaptadores
 
@@ -76,14 +79,15 @@ Una propuesta no consume presupuesto. Al autorizar su ejecución se reservan sus
 | supplied-evidence | available | Interpretar archivos y capturas accesibles |
 | atlas-map | available | Leer la copia fechada del mapa disponible |
 | shared-drive | planned | Leer archivos del grupo cuando exista acceso comprobado |
-| manual-game | available | Entregar instrucciones y recoger confirmaciones |
-| authorized-game | planned | Interfaz para un futuro conector de lectura o acción |
+| work-browser-evidence | available | Leer la pestaña seleccionada cuando Work tenga acceso en esa sesión |
+| authorized-game | conditional | Despachar y conciliar por la interfaz de Work si se verifica la sesión interactiva y la autorización |
+| manual-game | available | Entregar instrucciones cuando lo solicite el usuario y conciliar con evidencia |
 
 Un adaptador declara discover_capabilities, collect o preflight/dispatch/reconcile, errores recuperables, versión de contrato y efectos. Cada operación devuelve cuenta, mundo, fecha, correlación y resultado. Nunca transportar credenciales en el sobre ni en save_entry.
 
 El comprobador local valida contratos y presupuestos; la etapa de estado verifica que las cifras y sus fuentes pertenecen a la cuenta correcta. Un JSON formalmente válido no demuestra la veracidad de sus datos. Una dependencia ordenada hace viable el plan, pero solo queda lista para despacho después de confirmar sus precondiciones.
 
-Para dispatch usar action_id y la clave de idempotencia. Antes de reintentar una solicitud con resultado desconocido, consultar reconcile. El adaptador debe demostrar cómo deduplica o abstenerse de repetir. El lector no puede escribir acciones por disponer de una sesión.
+Para `dispatch` usar `action_id` y la clave de idempotencia. Una entrega previa o un resultado incierto requiere `reconcile` antes de un nuevo intento. El [protocolo de EXECUTOR](../../operativo-ejecucion/references/entrega-y-confirmacion.md) define el despacho y la conciliación. La confirmación del acceso se comprueba en cada sesión, independientemente de que el turno sea interactivo o programado.
 
 ## Estados y eventos
 
@@ -108,7 +112,7 @@ Para añadir un módulo:
 
 Los contratos 1.x permiten extensiones opcionales documentadas. Los consumidores estrictos deben actualizar el esquema menor antes de recibir nuevos campos. Cambios semánticos de unidades, identidad o estados requieren una versión mayor y migración explícita.
 
-El núcleo local valida contratos, grafo de módulos, coherencia temporal, orden de dependencias y presupuesto agregado. No optimiza una economía completa ni aplica acciones en el juego. La deliberación se realiza al invocar los módulos en ChatGPT; no se han creado tareas programadas.
+El núcleo local valida contratos, grafo de módulos, coherencia temporal, orden de dependencias y presupuesto agregado. La deliberación se realiza al invocar los módulos en ChatGPT. El turno programado invoca el mismo flujo operativo y comprueba su capacidad de interacción en el entorno que lo ejecuta.
 
 ## Aprendizaje transversal
 

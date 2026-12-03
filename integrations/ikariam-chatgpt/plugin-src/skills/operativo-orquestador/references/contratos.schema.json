@@ -267,7 +267,9 @@
             "espionage",
             "religion",
             "world",
-            "city"
+            "city",
+            "daily_tasks",
+            "piracy"
           ]
         },
         "action_type": {
@@ -333,6 +335,70 @@
             "operativo-worldlord",
             "operativo-mayor"
           ]
+        },
+        "diplomacy": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "attack",
+                "blockade",
+                "contact",
+                "coordinate_settlement",
+                "defend",
+                "external_transport",
+                "island_religious_coordination",
+                "military_support",
+                "negotiate",
+                "observe_city",
+                "observe_island",
+                "occupation",
+                "piracy_raid",
+                "raid",
+                "resolve_counterparty",
+                "spy",
+                "trade"
+              ]
+            },
+            "target": {
+              "type": "object",
+              "properties": {
+                "alliance_id": {
+                  "type": "string"
+                },
+                "alliance_tag": {
+                  "type": "string"
+                },
+                "city_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "island": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "player_alias": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "player_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "minProperties": 1,
+              "additionalProperties": false
+            },
+            "planned_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "kind",
+            "target"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -718,6 +784,7 @@
             "operativo-arbitraje",
             "operativo-ejecucion",
             "operativo-seguimiento",
+            "operativo-simulador",
             "operativo-spy",
             "operativo-diplomat",
             "operativo-general",
@@ -803,6 +870,7 @@
             "operativo-arbitraje",
             "operativo-ejecucion",
             "operativo-seguimiento",
+            "operativo-simulador",
             "operativo-spy",
             "operativo-diplomat",
             "operativo-general",
