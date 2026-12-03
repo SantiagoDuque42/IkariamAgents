@@ -9,7 +9,7 @@ Lee expansion, versiones y logistica mediante `read_knowledge`; obtén datos rea
 
 Presupuesta el conjunto: palacio, residencias afectadas, fundación, transporte, vino y primera infraestructura. Usa costes actuales del juego; si faltan, entrega una matriz de requisitos pendientes en vez de inventar una cifra.
 
-Compara islas por recurso, maravilla, nivel de yacimientos, distancia, vecinos y aliados. Ajusta la recomendación al objetivo de desarrollo o guerra y a la disponibilidad del usuario. Si el mapa no está aportado, no inventes coordenadas ni presencia de jugadores.
+Compara islas por recurso, maravilla, nivel de yacimientos, distancia, vecinos y aliados. Si `ops-config-v1.account_preferences.expansion.primary_criterion` prioriza la cercanía, filtra primero las ubicaciones compatibles con el objetivo. Ordena las viables por cercanía a ciudades propias y usa el tiempo de navegación comprobado para valorar el abastecimiento. Ajusta la recomendación al objetivo vigente de la cuenta. Si el mapa no está aportado, no inventes coordenadas ni presencia de jugadores.
 
 `calculate` operation=corruption_estimate es solo un modelo colonial de la wiki y no debe aplicarse sin más a la capital. Comprueba corrupción y gobierno mostrados. Usa shortfall y transport para cuantificar la preparación con tasas y cargas efectivas.
 
