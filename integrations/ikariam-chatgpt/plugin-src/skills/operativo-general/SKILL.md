@@ -18,11 +18,42 @@ Gestionar ejército, flota militar, defensa, combates terrestres y navales, ataq
 
 No identificar una ciudad como bárbara o como enemiga a partir de su nombre. Conservar identidades, fuente y fecha de cada operación.
 
+## Farmeo de pueblos bárbaros
+
+Usar [farmeo-barbaros.mjs](scripts/farmeo-barbaros.mjs) para leer la aldea de la isla de una ciudad elegida y preparar su borrador de saqueo. Usar como origen la ciudad con la guarnición verificada para la expedición. Verificarlo en el formulario y permitir elegir otro origen del selector mediante coordenadas o ID.
+
+1. Seleccionar el origen, pulsar «Mostrar isla» y abrir «Pueblo de los Bárbaros». Guardar nivel, isla, oro, cinco materiales, guarnición y muralla con fecha y fuente. Si el pueblo está en ruinas, conservar el estado y el plazo visible de reconstrucción. Usar la ficha de cada isla en el turno actual.
+2. Abrir «Saquear» en Acciones y comprobar que la vista «Enviar ejército» indica ese origen y el pueblo. Leer los recuentos de la ciudad y los mercantes libres. Usar `combat_catalog` terrestre y `simulate_battle` con las defensas observadas. Pasar las mejoras y la Fragua solo con evidencia. Elegir una victoria estimada que minimice las bajas propias en los escenarios comparables. Si la cuenta prefiere gigantes de vapor, probarlos en la línea principal de infantería pesada. Cubrir los flancos, cuando existan, con infantería ligera disponible, como espadachines o lanceros. Los resultados son estimaciones.
+3. Calcular mercantes con los cinco materiales y el peso de tropa que indique el formulario. La referencia de Atlas es 500 de capacidad por barco. Para una expedición terrestre dentro de la isla, el formulario muestra peso cero y los mercantes seleccionados se dedican al botín. El oro se registra aparte.
+4. Comparar contra mercantes libres y los compromisos de SHIPPER. Si hay una opción ganadora estimada y carga suficiente, rellenar cantidades y comprobar la capacidad real. Si fallan las precondiciones, conservar la propuesta y dejar el formulario vacío. El borrador se entrega a ARBITRAJE con recursos, tropas, ventana, precondiciones y evidencia esperada.
+
+Ejecutar `prepararFarmeoBarbaros(tab, { origen, cuenta, catalogo, simularBatalla, registrar, mercantesReservados, rellenar })` con un adaptador de pestaña Work que exponga `playwright` y `url()`. El script usa `goto()` si está disponible para cargar la vista de la ciudad por el ID verificado cuando cambia el origen. `catalogo` es el array `units.land` y `simularBatalla` recibe los argumentos de la herramienta y devuelve el objeto con `winner`, `field`, `sides` y `rounds`. `registrar` es el callback del registro de cuenta y `rellenar: false` permite comprobar un plan en seco. Traducir `account_preferences.barbarian_farming.formation` a la opción `formacion` del script. Usar `formacion: { gigantesEnFrente: true, llenarFlancos: true }` cuando la cuenta prefiera gigantes de vapor y flancos completos. Si el host no puede cargar el módulo, recorrer los mismos controles con la pestaña disponible y usar el simulador y las comprobaciones del script. La nota de cuenta `general-farmeo-barbaros-v1` guarda la referencia operativa. Mantener el último registro observado de cada isla bajo `general-barbaros-isla-<id>`.
+
+Pasar al coordinador la salida de `leerPuebloBarbaro` o del callback `registrar` mediante `empire.py collect` y publicar el lote a SIMULADOR. Incluye la hora de captura original, nivel, estado, reconstrucción, muralla, defensores y botín disponible por isla. Al recibir un informe, publicar el resultado, botín efectivo y transición verificable, incluida una nueva defensa en el mismo nivel. Consultar el [catálogo compartido con SIMULADOR](../operativo-simulador/references/barbaros.json) y el [contrato de observación](../operativo-simulador/references/estado-paralelo.md). Pasar a SHIPPER la carga y capacidad comprometidas y a SIMULADOR el recibo de llegada cuando conste.
+
+### Prioridad, salida y seguimiento
+
+Leer la prioridad y el origen de referencia en `ops-config-v1.account_preferences.barbarian_farming`. Hacer llegar al turno una propuesta de prioridad alta antes de que SHIPPER reparta los mercantes ordinarios cuando coincidan pueblo atacable, victoria estimada, hueco para almacenar el botín y flota libre para la carga completa. Usar las previsiones de SIMULADOR como punto de partida y verificar el origen y la aldea al preparar el saqueo. Cuando el turno se ordene por proyectos activos, comparar el saqueo con las propuestas de SHIPPER antes de asignar la flota.
+
+Cuando el alcance del turno cubra una salida seleccionada, EXECUTOR comprueba el origen activo, la aldea y su nivel, las tropas, los mercantes, el espacio de carga y el control final. Tras la reserva y la intención central, confirma una vez el envío desde «Enviar ejército». Acreditar la salida en «Milicia → Movimientos de tropas» con el ID, la hora, las tropas y los mercantes. Considerar ocupado ese contingente hasta que SIMULADOR y una lectura posterior acrediten su retorno. Conciliar botín y bajas con los informes que se observen en los accesos habituales.
+
+## Inteligencia ante un ataque entrante
+
+En «Aviso de ataque», enviar a SPY el ID del evento, la identidad
+verificada del atacante y de la ciudad pertinente, la hora estimada de impacto
+y el dato que podría cambiar la defensa. Leer primero los informes fechados.
+Si hace falta una misión nueva, usar el plazo del ataque en el
+[flujo de SPY](../operativo-spy/references/flujo-operativo.md). Continuar
+la valoración defensiva con la evidencia disponible mientras llegue el informe.
+Las incursiones piratas quedan fuera de este protocolo.
+
 ## Integración
+
+Antes de proponer ataques, saqueos, bloqueos, ocupaciones o apoyos a terceros, consultar el canal para ese destino y momento. Aplicar una restricción de defensa solo si el acuerdo o instrucción la incluye. Preservar la respuesta defensiva propia que quede fuera del alcance. Ver [canal operativo de DIPLOMAT](../operativo-diplomat/references/canal-operativo.md).
 
 Recibir únicamente el estado y objetivo pertinentes. Publicar las observaciones como `observation_batch` y, si corresponde al rol gestor, alternativas como `proposal`; añadir `module_id` a las acciones. Pasar las decisiones que comprometan recursos por el arbitraje común y usar ejecución y seguimiento para sus recibos. Mantener el rol recolector cuando esta área solo extraiga datos.
 
-No presentar una herramienta de registro como una acción en Gameforge. Usar el adaptador manual actual y comprobar las capacidades antes de ofrecer otro medio. Mantener el estado del área en `ops-module-general-v1` de la cuenta.
+GENERAL aporta la formación y el procedimiento del juego. EXECUTOR confirma la orden seleccionada a través de ORQUESTRADOR. Mantener el estado del área en `ops-module-general-v1` de la cuenta.
 
 ## UPGRADERS propios
 
