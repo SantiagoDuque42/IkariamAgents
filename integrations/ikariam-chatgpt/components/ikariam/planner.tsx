@@ -189,16 +189,14 @@ function BuildPlan({ city, data, initialBuilding, onSave }: { city: LedgerRecord
   const candidates = Object.entries(city.data.buildings ?? {});
   const ref = data.references[city.record_id];
   const [building, setBuilding] = useState(initialBuilding && candidates.some(([key]) => key === initialBuilding)
-    ? initialBuilding : candidates.find(([key]) => key === (city.record_id === '104855' ? 'muralla' : 'intendencia'))?.[0] ?? candidates[0]?.[0] ?? '');
+    ? initialBuilding : candidates.find(([key]) => key === 'intendencia')?.[0] ?? candidates[0]?.[0] ?? '');
   const level = city.data.buildings?.[building];
   const matched = ref?.buildings[building]?.level === level ? ref?.buildings[building] : undefined;
-  const confirmed = city.record_id === '104849' && building === 'intendencia' && level === 25
-    && data.entries.some((entry) => entry.record_id === 'intendencia-104849-20261121-200437');
-  const calculatedCost: Stock | undefined = confirmed ? { wood: 74177, marble: 104506, wine: 0, crystal: 0, sulfur: 0 } : matched?.nextCost;
+  const calculatedCost = matched?.nextCost;
   const [changes, setChanges] = useState<Partial<Record<Resource, string>>>({});
   const [flow, setFlow] = useState<Partial<Record<Resource, string>>>({});
   const [duration, setDuration] = useState<string>();
-  const durationGuess = confirmed ? 25 : matched?.nextHours;
+  const durationGuess = matched?.nextHours;
   const durationInput = duration ?? (durationGuess == null ? '' : String(durationGuess));
   const buildHours = numeric(durationInput);
   const costs = RESOURCES.map((key) => {
@@ -218,7 +216,7 @@ function BuildPlan({ city, data, initialBuilding, onSave }: { city: LedgerRecord
   const buildingTitle = matched?.label ?? building.replaceAll('_', ' ');
   const total = ready != null && buildHours != null ? ready + buildHours : null;
   const customPrices = Object.keys(changes).length > 0;
-  const costLabel = customPrices ? 'Costes editados' : confirmed ? 'Coste de captura' : 'Presupuesto de referencia';
+  const costLabel = customPrices ? 'Costes editados' : 'Presupuesto de referencia';
   const draft: Draft | null = valid && costs.some((row) => (row.cost ?? 0) > 0) ? {
     title: 'Mejorar ' + buildingTitle + ' en ' + cityName(city),
     status: 'proposed', source: 'Cuartel de mando · Construcción',

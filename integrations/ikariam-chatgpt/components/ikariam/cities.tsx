@@ -2,7 +2,7 @@
 
 import { Building2, Castle, ChartNoAxesColumnIncreasing, ChevronDown, Database, Flag, Grape, MapPin, UsersRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { City, CityReference, LedgerRecord, OwnIsland, Resource } from '../../lib/icariam/dashboard-types';
+import type { City, CityReference, JournalEntry, LedgerRecord, OwnIsland, Resource } from '../../lib/icariam/dashboard-types';
 import { cityName, coordLabel, Empty, fieldDate, getOwnIsland, n, RESOURCE, RESOURCES, ResourceMark, ResourceOptions, time, wineBudget } from './ui';
 
 export function StockByCity({ cities, reference, horizon, onCity }: {
@@ -52,10 +52,10 @@ const CAP_FIELDS = [
   ['priests', 'Sacerdotes'], ['spies', 'Espías'], ['landGarrison', 'Guarnición terrestre'],
 ] as const;
 
-export function CitiesView({ cities, references, own, cityId, setCity, onPlan, onMap, onRecord, hasIntendance, hasSanctuary }: {
+export function CitiesView({ cities, references, own, cityId, setCity, onPlan, onMap, onRecord, entries }: {
   cities: LedgerRecord<City>[]; references: Record<string, CityReference>; own: OwnIsland[]; cityId: string;
   setCity: (id: string) => void; onPlan: (id: string, building?: string) => void;
-  onMap: (x: number, y: number) => void; onRecord: (id: string) => void; hasIntendance: boolean; hasSanctuary: boolean;
+  onMap: (x: number, y: number) => void; onRecord: (id: string) => void; entries: LedgerRecord<JournalEntry>[];
 }) {
   const [resource, setResource] = useState<Resource>('wine');
   const [buildingQuery, setBuildingQuery] = useState('');
@@ -73,7 +73,9 @@ export function CitiesView({ cities, references, own, cityId, setCity, onPlan, o
   const maxStock = Math.max(baseline ?? 0, current ?? 0, 1);
   const difference = baseline != null && current != null ? current - baseline : null;
   const model = wineBudget(city.data, ref);
-  const confirmed = hasIntendance && city.record_id === '104849';
+  const cityReports = entries.filter((entry) => entry.account_id === city.account_id);
+  const intendance = cityReports.find((entry) => entry.record_id.startsWith('intendencia-' + city.record_id + '-'));
+  const sanctuary = cityReports.find((entry) => entry.record_id.startsWith('santuario-' + city.record_id + '-'));
   const villageCount = Object.keys(city.data.buildings ?? {}).length;
   return <>
     <div className="section-head"><div><h2>Ciudades</h2><p>Inventario, edificios y observaciones de cada ciudad.</p></div>
@@ -102,7 +104,7 @@ export function CitiesView({ cities, references, own, cityId, setCity, onPlan, o
           </div>
           {city.data.notes && <p className="quiet">{city.data.notes}</p>}
           {island?.reportId && <button className="link-button" onClick={() => onRecord(island.reportId!)}>Ver captura registrada de {island.name}</button>}
-          {hasSanctuary && city.record_id === '104851' && <button className="link-button" onClick={() => onRecord('santuario-104851-20261121-195601')}>Ver captura del Santuario</button>}
+          {sanctuary && <button className="link-button" onClick={() => onRecord(sanctuary.record_id)}>Ver captura del Santuario</button>}
         </section>
         <section className="panel city-resources">
           <div className="card-head"><div><h3>Reservas e inventario</h3><p>Compara la captura inicial con el último corte de cada recurso.</p></div></div>
@@ -123,14 +125,10 @@ export function CitiesView({ cities, references, own, cityId, setCity, onPlan, o
           <p className="quiet">{difference == null ? 'Faltan lecturas comparables.' : 'Cambio observado ' + (difference > 0 ? '+' : '') + n(difference)}.
             {city.data.net_per_hour?.[resource] != null ? ' Flujo observado ' + n(city.data.net_per_hour[resource]) + '/h · ' + time(fieldDate(city.data, 'net_per_hour.' + resource)) + '.' : ''}</p>
         </section>
-        {confirmed && <section className="panel">
-          <div className="card-head"><div><h3>Intendencia de Borrachuzos</h3><p>Captura del 21 de noviembre a las 20:04.</p></div>
-            <button className="button secondary" onClick={() => onRecord('intendencia-104849-20261121-200437')}>Ver informe</button></div>
-          <dl className="workbench-metrics">
-            <div><dt>Crecimiento observado</dt><dd>−1,93/h</dd></div><div><dt>Oro local</dt><dd>+5.273/h</dd></div>
-            <div><dt>Investigación</dt><dd>+227/h</dd></div><div><dt>Vivienda</dt><dd>2.601/2.630</dd></div>
-          </dl>
-          <p className="quiet">La captura muestra 438 vino/h en el viñedo. El consumo efectivo de la taberna queda por confirmar.</p>
+        {intendance && <section className="panel">
+          <div className="card-head"><div><h3>{intendance.data.title ?? 'Intendencia de ' + cityName(city)}</h3>
+            <p>{time(intendance.data.observed_at ?? intendance.updated_at)}</p></div>
+            <button className="button secondary" onClick={() => onRecord(intendance.record_id)}>Ver informe</button></div>
         </section>}
         {ref && <details className="panel disclosure">
           <summary><span>Capacidad y bonificaciones de referencia</span><ChevronDown size={19} /></summary>
@@ -158,7 +156,6 @@ export function CitiesView({ cities, references, own, cityId, setCity, onPlan, o
                     <span key={resource}><ResourceMark resource={resource} />{n(definition.investment[resource])} {RESOURCE[resource].label.toLowerCase()}</span>)}
                   </div>
                 </>}
-                {confirmed && key === 'intendencia' && level === 25 && <p className="source-note">Coste observado de la mejora 25 a 26: 74.177 madera y 104.506 mármol. La planificación usa esta captura.</p>}
               </>}
               <button className="button secondary" onClick={() => onPlan(city.record_id, key)}>Planificar mejora</button>
             </div>

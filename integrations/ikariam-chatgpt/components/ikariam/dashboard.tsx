@@ -196,7 +196,7 @@ export function Dashboard({ data: initial, knowledge, signedIn, signInUrl }: {
   const [playerName, setPlayerName] = useState('');
   const data = useMemo(() => ({ ...initial, entries }), [initial, entries]);
   const center = data.account?.data.server_settings?.server_code === 's74-es'
-    ? data.cities.find((city) => city.data.capital)?.data.coordinates ?? data.ownIslands[0] ?? { x: 44, y: 89 }
+    ? data.cities.find((city) => city.data.capital)?.data.coordinates ?? data.ownIslands[0] ?? { x: 50, y: 50 }
     : { x: 50, y: 50 };
   useEffect(() => {
     function locationTab() {
@@ -268,11 +268,10 @@ export function Dashboard({ data: initial, knowledge, signedIn, signInUrl }: {
         center={center} initial={mapFocus} onRecord={openRecord} onSelect={(point) => setMapFocus({ x: point[0], y: point[1] })}
         onPlan={(point) => { setTarget(point); openPlan('expand'); }} />}
       {tab === 'ciudades' && <CitiesView cities={data.cities} references={data.references} own={data.ownIslands} cityId={cityId} setCity={setCityId}
-        onPlan={(id, key) => openPlan('build', id, key)} onMap={openMap} onRecord={openRecord}
-        hasIntendance={data.entries.some((entry) => entry.record_id === 'intendencia-104849-20261121-200437')}
-        hasSanctuary={data.entries.some((entry) => entry.record_id === 'santuario-104851-20261121-195601')} />}
+        onPlan={(id, key) => openPlan('build', id, key)} onMap={openMap} onRecord={openRecord} entries={data.entries} />}
       {tab === 'jugadores' && <OtherPlayers worldPoints={data.nearby} selectedName={playerName} selectName={setPlayerName} />}
-      {tab === 'combate' && <Combat units={combatUnits as CombatCatalog} examples={combatExamples as unknown as CombatExample[]} />}
+      {tab === 'combate' && <Combat units={combatUnits as CombatCatalog} examples={combatExamples as unknown as CombatExample[]}
+        cities={data.cities} merchantCapacity={data.account?.data.merchant_capacity} />}
       {tab === 'planes' && <Planner data={data} module={module} setModule={(next) => { setModule(next); setBuilding(undefined); }}
         cityId={cityId} setCity={(id) => { setCityId(id); setBuilding(undefined); }}
         horizon={horizon} setHorizon={setHorizon} target={target} building={building} save={save} onMap={() => openMap()} />}

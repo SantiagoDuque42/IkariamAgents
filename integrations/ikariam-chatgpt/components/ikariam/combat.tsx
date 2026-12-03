@@ -1,15 +1,19 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, CircleHelp, Play, Plus, RotateCcw, Shield, Ship, Swords, X } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
-import { battlefield, garrisonLimit, simulateCombat } from '../../lib/icariam/combat.mjs';
+import { BellRing, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, CircleHelp, Play, Plus, RotateCcw, Ship, Swords, Tent, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { battlefield, garrisonLimit, simulateCombat, type BattleResult, type Reinforcement } from '../../lib/icariam/combat.mjs';
+import type { City, LedgerRecord } from '../../lib/icariam/dashboard-types';
+import { AttackAdvisor } from './attack-advisor';
+import { BarbarianExpedition } from './barbarian-expedition';
+import { ArmyEditor, counts, emptyCombatArmy, format, isBarbarian, roleOf, ROLE_LABEL, SIDES, total,
+  type CountMap, type EditableSide, type Role, type SideIndex, type Workshop } from './combat-army-editor';
+import { CombatBoard } from './combat-board';
+import { bounded, NumberField } from './combat-number-field';
+import { CombatUnitIcon } from './combat-unit-icon';
 import './combat.css';
 
 export type CombatMode = 'land' | 'naval';
-type Role = 'front' | 'flank' | 'ranged' | 'artillery' | 'air' | 'antiAir' | 'healer' | 'morale' | 'wall' | 'reserve';
-type SideIndex = 0 | 1;
-type Deployments = Partial<Record<Role, Record<string, number>>>;
-type CountMap = Record<string, number>;
 type Weapon = {
   name?: string;
   damage?: number | null;
@@ -39,7 +43,6 @@ export type BattleUnit = {
   weapons?: Weapon[] | Record<string, Weapon>;
 };
 export type CombatCatalog = Record<CombatMode, BattleUnit[]>;
-type Workshop = { weapon?: number; defense?: number };
 type WallStats = { hp?: number; armor?: number; damage?: number };
 type ExampleSide = Workshop & { army: CountMap; forge?: number; upgrades?: Record<string, Workshop> };
 export type CombatExample = {
@@ -57,18 +60,8 @@ export type CombatExample = {
   sides: [ExampleSide, ExampleSide];
 };
 
-type EditableSide = Omit<Required<ExampleSide>, 'army'> & { army: Record<string, string> };
-type RoundSide = { losses: CountMap; remaining: CountMap; morale: number; formations?: Deployments; ammo?: CountMap };
-type CombatRound = { number: number; sides: [RoundSide, RoundSide]; wallRemaining?: number; openField?: boolean };
-type CombatResult = {
-  winner: 'attack' | 'defense' | 'draw';
-  reason: string;
-  rounds: CombatRound[];
-  roundMinutes?: number;
-  sides: [RoundSide, RoundSide];
-  warnings?: string[];
-  excluded?: [CountMap, CountMap];
-};
+type RoundSide = BattleResult['sides'][number];
+type ReinforcementRow = Pick<Reinforcement, 'round' | 'side'> & { key: string; unitId: string; count: number };
 type Arena = {
   fieldLevel: number;
   wallLevel: number;
@@ -76,35 +69,14 @@ type Arena = {
   maxRounds: number;
   seed: number;
   sides: [EditableSide, EditableSide];
-  result: CombatResult | null;
+  reinforcements: ReinforcementRow[];
+  result: BattleResult | null;
   round: number;
   example: CombatExample | null;
   error: string;
 };
 
-const ROLES: Role[] = ['front', 'flank', 'ranged', 'artillery', 'air', 'antiAir', 'healer', 'morale', 'wall', 'reserve'];
-const ROLE_LABEL: Record<Role, string> = {
-  front: 'Primera línea',
-  flank: 'Flancos',
-  ranged: 'Larga distancia',
-  artillery: 'Artillería',
-  air: 'Bombardeo',
-  antiAir: 'Defensa aérea',
-  healer: 'Curación y apoyo',
-  morale: 'Apoyo de moral',
-  wall: 'Muralla',
-  reserve: 'Reserva',
-};
-const SIDES = ['Atacante', 'Defensor'] as const;
-const n = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
-const format = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? '—' : n.format(value);
-const bounded = (value: number, lower: number, upper: number) => Math.min(upper, Math.max(lower, Number.isFinite(value) ? Math.trunc(value) : lower));
-const counts = (side: EditableSide): CountMap => Object.fromEntries(Object.entries(side.army)
-  .map(([id, quantity]) => [id, bounded(Number(quantity), 0, 100000)] as const).filter(([, quantity]) => quantity > 0));
-const total = (army: CountMap) => Object.values(army).reduce((sum, count) => sum + count, 0);
-const roleOf = (value: string): Role => ROLES.includes(value as Role) ? value as Role : 'reserve';
 const isExternal = (url: string) => /^https?:\/\//i.test(url);
-const isBarbarian = (unit: BattleUnit) => /barbar|bárbar/i.test(unit.faction ?? '') || /^barbarian[-_]/.test(unit.id);
 const accuracy = (value: number | null | undefined) => value == null ? '—' : format(value <= 1 ? value * 100 : value) + ' %';
 
 function initialArena(mode: CombatMode): Arena {
@@ -114,7 +86,8 @@ function initialArena(mode: CombatMode): Arena {
     wallStats: {},
     maxRounds: 30,
     seed: 1,
-    sides: [{ army: {}, weapon: 0, defense: 0, forge: 0, upgrades: {} }, { army: {}, weapon: 0, defense: 0, forge: 0, upgrades: {} }],
+    sides: [emptyCombatArmy(), emptyCombatArmy()],
+    reinforcements: [],
     result: null,
     round: 0,
     example: null,
@@ -146,171 +119,50 @@ function syntheticExample(mode: CombatMode, units: BattleUnit[]): CombatExample 
   };
 }
 
-type NumericProps = { id: string; label: string; min: number; max: number };
-type NumericValue =
-  | { optional?: false; value: number; onChange: (value: number) => void }
-  | { optional: true; value?: number; onChange: (value: number | undefined) => void; placeholder?: string };
-function NumberField(props: NumericProps & NumericValue) {
-  const { id, label, value, min, max } = props;
-  return <label className="field" htmlFor={id}><span>{label}</span>
-    <input id={id} type="number" inputMode="numeric" min={min} max={max} value={value ?? ''}
-      placeholder={props.optional ? props.placeholder : undefined}
-      onChange={(event) => {
-        const entered = event.target.value;
-        if (props.optional && !entered) props.onChange(undefined);
-        else props.onChange(bounded(Number(entered), min, max));
-      }} />
-  </label>;
-}
-
-function ArmyEditor({ side, mode, state, units, unitIndex, update }: {
-  side: SideIndex; mode: CombatMode; state: EditableSide; units: BattleUnit[];
-  unitIndex: Map<string, BattleUnit>; update: (side: EditableSide) => void;
+function ReinforcementEditor({ rows, units, update }: {
+  rows: ReinforcementRow[]; units: BattleUnit[]; update: (rows: ReinforcementRow[]) => void;
 }) {
-  const [selection, setSelection] = useState('');
-  const others = units.filter((unit) => unit.id !== 'muralla');
-  const available = others.filter((unit) => !Object.hasOwn(state.army, unit.id));
-  const core = available.filter((unit) => !isBarbarian(unit));
-  const barbarians = available.filter(isBarbarian);
-  const listId = 'combat-picker-' + side;
-  const active = available.find((unit) => unit.id === selection);
-  const entries = Object.entries(state.army).sort(([a], [b]) =>
-    ROLES.indexOf(roleOf(unitIndex.get(a)?.role ?? 'reserve')) - ROLES.indexOf(roleOf(unitIndex.get(b)?.role ?? 'reserve')));
-  const Icon = side === 0 ? Swords : Shield;
-  const militaryWord = mode === 'naval' ? 'barcos' : 'unidades';
-
-  function add(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!active) return;
-    update({ ...state, army: { ...state.army, [active.id]: '1' } });
-    setSelection('');
-    requestAnimationFrame(() => document.getElementById('combat-quantity-' + side + '-' + active.id)?.focus());
-  }
-
-  function remove(id: string) {
-    const army = { ...state.army };
-    const upgrades = { ...state.upgrades };
-    delete army[id];
-    delete upgrades[id];
-    update({ ...state, army, upgrades });
-    document.getElementById(listId)?.focus();
-  }
-
-  return <section className={'panel combat-army combat-army-' + side} aria-labelledby={'combat-army-title-' + side}>
-    <div className="combat-army-head">
-      <span className="combat-emblem"><Icon size={23} aria-hidden="true" /></span>
-      <div><h3 id={'combat-army-title-' + side}>{SIDES[side]}</h3>
-        <p>{format(total(counts(state)))} {militaryWord}</p></div>
-    </div>
-    <form className="combat-add-row" onSubmit={add}>
-      <label className="field">
-        <span className="sr-only">Unidad del bando {SIDES[side].toLocaleLowerCase('es')}</span>
-        <select id={listId} value={active?.id ?? ''} onChange={(event) => setSelection(event.target.value)}>
-          <option value="">{available.length ? 'Elegir unidad' : 'Todas las unidades añadidas'}</option>
-          {ROLES.map((role) => {
-            const list = core.filter((unit) => roleOf(unit.role) === role);
-            return list.length > 0 && <optgroup key={role} label={ROLE_LABEL[role]}>{list.map((unit) =>
-              <option key={unit.id} value={unit.id}>{unit.name}</option>)}</optgroup>;
-          })}
-          {barbarians.length > 0 && <optgroup label="Bárbaros">{barbarians.map((unit) =>
-            <option key={unit.id} value={unit.id}>{unit.name}</option>)}</optgroup>}
-        </select>
-      </label>
-      <button className="button secondary" type="submit" disabled={!active}><Plus size={17} aria-hidden="true" />Añadir</button>
-    </form>
-    {entries.length > 0 ? <ul className="combat-unit-list">{entries.map(([id, quantity]) => {
-      const unit = unitIndex.get(id);
-      const name = unit?.name ?? id;
-      const idInput = 'combat-quantity-' + side + '-' + id;
-      return <li key={id}>
-        <label htmlFor={idInput}><strong>{name}</strong><span>{ROLE_LABEL[roleOf(unit?.role ?? 'reserve')]}</span></label>
-        <input id={idInput} aria-label={name + ', cantidad del bando ' + SIDES[side].toLocaleLowerCase('es')}
-          value={quantity} type="number" inputMode="numeric" min={0} max={100000}
-          onChange={(event) => {
-            const raw = event.target.value;
-            update({ ...state, army: { ...state.army, [id]: raw ? String(bounded(Number(raw), 0, 100000)) : '' } });
-          }} />
-        <button type="button" className="combat-remove" aria-label={'Quitar ' + name + ' del bando ' + SIDES[side].toLocaleLowerCase('es')} onClick={() => remove(id)}>
-          <X size={17} aria-hidden="true" />
-        </button>
-      </li>;
-    })}</ul> : <p className="combat-unit-empty">Añade las unidades de este bando.</p>}
-    <details className="combat-upgrades">
-      <summary>Mejoras y milagro</summary>
-      <div className="combat-upgrade-grid">
-        <NumberField id={'combat-weapon-' + side} label="Nivel de armamento" value={state.weapon} min={0} max={600} onChange={(weapon) => update({ ...state, weapon })} />
-        <NumberField id={'combat-defense-' + side} label="Nivel de armadura" value={state.defense} min={0} max={600} onChange={(defense) => update({ ...state, defense })} />
-        <label className="field"><span>Fragua de Hefesto</span>
-          <select value={state.forge} onChange={(event) => update({ ...state, forge: Number(event.target.value) })}>
-            <option value={0}>Desactivada</option>
-            {[1, 2, 3, 4, 5].map((level) => <option key={level} value={level}>Nivel {level}</option>)}
-          </select>
-        </label>
-      </div>
-      <p className="quiet">Valores de taller por defecto para este bando.</p>
-      {entries.length > 0 && <details className="combat-unit-upgrades">
-        <summary>Ajustes por unidad</summary>
-        {entries.map(([id]) => {
-          const upgrade = state.upgrades[id] ?? {};
-          function change(key: keyof Workshop, value: number | undefined) {
-            update({ ...state, upgrades: { ...state.upgrades, [id]: { ...upgrade, [key]: value } } });
-          }
-          return <fieldset key={id} className="combat-unit-workshop">
-            <legend>{unitIndex.get(id)?.name ?? id}</legend>
-            <div className="combat-upgrade-grid">
-              <NumberField id={'combat-unit-weapon-' + side + '-' + id} label="Armamento" min={0} max={600}
-                optional value={upgrade.weapon} placeholder={String(state.weapon)} onChange={(value) => change('weapon', value)} />
-              <NumberField id={'combat-unit-defense-' + side + '-' + id} label="Armadura" min={0} max={600}
-                optional value={upgrade.defense} placeholder={String(state.defense)} onChange={(value) => change('defense', value)} />
-            </div>
-          </fieldset>;
-        })}
-      </details>}
-    </details>
-  </section>;
-}
-
-function grouped(army: CountMap, lookup: Map<string, BattleUnit>): Deployments {
-  const group: Deployments = {};
-  for (const [id, count] of Object.entries(army)) {
-    const role = roleOf(lookup.get(id)?.role ?? 'reserve');
-    (group[role] ??= {})[id] = count;
-  }
-  return group;
-}
-
-function FormationCell({ units, unitIndex }: { units?: CountMap; unitIndex: Map<string, BattleUnit> }) {
-  const entries = Object.entries(units ?? {}).filter(([, count]) => count > 0);
-  if (!entries.length) return <span className="combat-none">Vacío</span>;
-  return <ul>{entries.map(([id, count]) =>
-    <li key={id}><strong>{format(count)}</strong><span>{unitIndex.get(id)?.name ?? (id === 'muralla' ? 'Muralla' : id)}</span></li>)}</ul>;
-}
-
-function Board({ mode, level, wall, round, initial, unitIndex }: {
-  mode: CombatMode; level: number; wall: number; round?: CombatRound; initial: [CountMap, CountMap]; unitIndex: Map<string, BattleUnit>;
-}) {
-  const field = battlefield(mode, round?.openField ? 100 : level);
-  const groups = initial.map((army, i) => round
-    ? round.sides[i].formations ?? grouped(round.sides[i].remaining, unitIndex)
-    : grouped(army, unitIndex));
-  const lanes = field.lanes as Partial<Record<Role, { slots: number; capacity: number }>>;
-  const battleRoles = [...ROLES.filter((role) => (lanes[role]?.slots ?? 0) > 0 || groups.some((group) => total(group[role] ?? {}) > 0))];
-  return <section className="combat-board" aria-labelledby="combat-board-title">
-    <div className="combat-board-head"><div><h3 id="combat-board-title">Campo de batalla</h3>
-      <p>{round ? 'Inicio de la ronda ' + round.number : 'Composición inicial por línea'}</p></div>
-      <span>{round?.openField ? 'Campo abierto' : field.label}</span>
-    </div>
-    <table className="combat-lines">
-      <thead><tr><th scope="col">Atacante</th><th scope="col">Línea</th><th scope="col">Defensor</th></tr></thead>
-      <tbody>{battleRoles.map((role) => <tr key={role}>
-        <td><FormationCell units={groups[0][role]} unitIndex={unitIndex} /></td>
-        <th scope="row">{ROLE_LABEL[role]}{(lanes[role]?.slots ?? 0) > 0 && <span>{format(lanes[role]?.slots)} huecos</span>}</th>
-        <td><FormationCell units={groups[1][role]} unitIndex={unitIndex} /></td>
-      </tr>)}</tbody>
-    </table>
-    {round?.wallRemaining != null && mode === 'land' && <p className="combat-board-note">Secciones intactas de muralla en esta ronda <strong>{format(round.wallRemaining)}</strong></p>}
-    {!round && <p className="combat-board-note">Límite de guarnición del escenario <strong>{format(garrisonLimit(mode, level, wall))}</strong></p>}
-  </section>;
+  const options = units.filter((unit) => unit.id !== 'muralla');
+  return <details className="combat-run-settings combat-reinforcements">
+    <summary>Refuerzos por ronda{rows.length > 0 && ' (' + rows.length + ')'}</summary>
+    <p className="quiet">Entran al inicio de la ronda elegida y comparten las mejoras y la moral del bando.</p>
+    {rows.map((row, index) => {
+      const prefix = 'combat-reinforcement-' + row.key;
+      function change(patch: Partial<ReinforcementRow>) {
+        update(rows.map((current) => current.key === row.key ? { ...current, ...patch } : current));
+      }
+      return <fieldset className="combat-unit-workshop" key={row.key}>
+        <legend>Refuerzo {index + 1}</legend>
+        <div className="combat-upgrade-grid">
+          <NumberField id={prefix + '-round'} label="Ronda" value={row.round} min={2} max={70}
+            onChange={(round) => change({ round })} />
+          <label className="field"><span>Bando</span><select value={row.side}
+            onChange={(event) => change({ side: event.target.value === 'defense' ? 'defense' : 'attack' })}>
+            <option value="attack">Atacante</option><option value="defense">Defensor</option>
+          </select></label>
+          <label className="field"><span>Unidad</span>
+            <span className="combat-unit-picker">
+              <CombatUnitIcon unitId={row.unitId} />
+              <select value={row.unitId} onChange={(event) => change({ unitId: event.target.value })}>
+                <option value="">Seleccionar unidad</option>
+                {options.map((unit) => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
+              </select>
+            </span>
+          </label>
+          <NumberField id={prefix + '-count'} label="Cantidad" value={row.count} min={1} max={100000}
+            onChange={(count) => change({ count })} />
+          <button type="button" className="button secondary icon-button"
+            aria-label={'Quitar refuerzo ' + (index + 1)} onClick={() => update(rows.filter((entry) => entry.key !== row.key))}>
+            <X size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </fieldset>;
+    })}
+    <button type="button" className="button secondary" disabled={rows.length >= 30}
+      onClick={() => update([...rows, { key: crypto.randomUUID(), round: 2, side: 'attack', unitId: '', count: 1 }])}>
+      <Plus size={17} aria-hidden="true" />Añadir refuerzo
+    </button>
+  </details>;
 }
 
 function Forces({ side, units, unitIndex, lossesLabel }: {
@@ -318,16 +170,18 @@ function Forces({ side, units, unitIndex, lossesLabel }: {
 }) {
   const rows = [...new Set([...Object.keys(units.losses), ...Object.keys(units.remaining), ...Object.keys(units.ammo ?? {})])]
     .filter((id) => units.losses[id] > 0 || units.remaining[id] > 0);
-  const morale = bounded(units.morale, 0, 100);
+  const morale = units.morale;
   const hasAmmo = rows.some((id) => Number.isFinite(units.ammo?.[id]));
   return <article className={'combat-force-summary combat-summary-' + side}>
-    <header><h4>{SIDES[side]}</h4><span>{morale} % de moral</span></header>
+    <header><h4>{SIDES[side]}</h4><span>{format(morale)} % de moral</span></header>
     <meter value={morale} min={0} max={100} aria-label={'Moral del bando ' + SIDES[side].toLocaleLowerCase('es')} />
     {rows.length > 0 ? <div className="combat-table-wrap"><table className="combat-stat-table">
       <thead><tr><th scope="col">Unidad</th><th scope="col">{lossesLabel}</th><th scope="col">Restan</th>
         {hasAmmo && <th scope="col" title="Munición restante estimada del grupo, incluida la reserva">Munición</th>}</tr></thead>
       <tbody>{rows.map((id) => <tr key={id}>
-        <th scope="row">{unitIndex.get(id)?.name ?? id}</th>
+        <th scope="row"><span className="combat-unit-label">
+          <CombatUnitIcon unitId={id} />{unitIndex.get(id)?.name ?? id}
+        </span></th>
         <td>{format(units.losses[id] ?? 0)}</td><td>{format(units.remaining[id] ?? 0)}</td>{hasAmmo && <td>{format(units.ammo?.[id])}</td>}
       </tr>)}</tbody>
     </table></div> : <p className="quiet">Sin unidades activas en el cálculo.</p>}
@@ -335,36 +189,66 @@ function Forces({ side, units, unitIndex, lossesLabel }: {
 }
 
 function BattleResults({ result, roundIndex, selectRound, units }: {
-  result: CombatResult; roundIndex: number; selectRound: (round: number) => void; units: Map<string, BattleUnit>;
+  result: BattleResult; roundIndex: number; selectRound: (round: number) => void; units: Map<string, BattleUnit>;
 }) {
   const { rounds } = result;
   const current = rounds[roundIndex];
-  const active = current?.sides ?? result.sides;
+  const previous = rounds[roundIndex - 1];
   const winner = result.winner === 'attack' ? 'Victoria atacante' : result.winner === 'defense' ? 'Victoria defensora' : 'Sin vencedor en la simulación';
+  const last = rounds.length - 1;
+  const events = current ? (current.reinforcements ?? []).flatMap((army, i) =>
+    Object.keys(army).length ? [SIDES[i] + ' recibe ' + Object.entries(army).map(([id, count]) =>
+      format(count) + ' × ' + (units.get(id)?.name ?? id)).join(', ')] : []) : [];
+  const breaches = current?.slots?.[1].filter((slot) => slot.role === 'wall')
+    .reduce((count, slot) => count + slot.losses, 0) ?? 0;
+  if (breaches > 0) events.push(breaches === 1 ? 'Cae 1 tramo de muralla' : 'Caen ' + format(breaches) + ' tramos de muralla');
+  if (current && previous && current.openField !== previous.openField) {
+    events.push(result.mode === 'land'
+      ? (current.openField ? 'El combate pasa a campo abierto' : 'El combate vuelve a la ciudad')
+      : (current.openField ? 'El combate pasa a mar abierto' : 'El combate vuelve al puerto'));
+  }
   return <section className="panel combat-results" aria-labelledby="combat-result-title">
     <div className="card-head"><div>
       <p className="overline">Resultado estimado</p><h3 id="combat-result-title">{winner}</h3>
       <p>{result.reason}</p>
-    </div><span className="chip">{format(rounds.length)} {rounds.length === 1 ? 'ronda' : 'rondas'}
-      {rounds.length && result.roundMinutes ? ' · ' + format(rounds.length * result.roundMinutes) + ' min' : ''}</span></div>
-    {!!result.warnings?.length && <ul className="combat-warning">{result.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul>}
-    <dl className="combat-result-totals">{result.sides.map((side, i) => <div key={i}>
-      <dt>{SIDES[i]} · bajas totales</dt><dd>{format(total(side.losses))}</dd>
+    </div><span className="chip">{format(rounds.length)} {rounds.length === 1 ? 'ronda' : 'rondas'}</span></div>
+    <dl className="combat-result-totals">{result.sides.map((side, i) => <div key={SIDES[i]}>
+      <dt>{SIDES[i]}</dt><dd>{format(total(side.losses))} bajas totales <span>· {format(total(side.remaining))} supervivientes</span></dd>
     </div>)}</dl>
-    {current && <div className="combat-round-control">
-      <button type="button" className="button secondary icon-button" aria-label="Ronda anterior" onClick={() => selectRound(roundIndex - 1)} disabled={roundIndex === 0}>
-        <ChevronLeft size={19} aria-hidden="true" />
-      </button>
-      <label><span>Ronda {current.number} de {rounds.length}</span>
-        <input type="range" min={0} max={Math.max(0, rounds.length - 1)} value={roundIndex} disabled={rounds.length < 2}
-          onChange={(event) => selectRound(Number(event.target.value))} aria-valuetext={'Ronda ' + current.number + ' de ' + rounds.length} />
-      </label>
-      <button type="button" className="button secondary icon-button" aria-label="Ronda siguiente" onClick={() => selectRound(roundIndex + 1)} disabled={roundIndex >= rounds.length - 1}>
-        <ChevronRight size={19} aria-hidden="true" />
-      </button>
-    </div>}
-    <div className="combat-result-grid">{active.map((side, i) => <Forces key={SIDES[i]} side={i as SideIndex} units={side}
-      unitIndex={units} lossesLabel={current ? 'Bajas en ronda' : 'Bajas totales'} />)}</div>
+    {current && <>
+      <nav className="combat-round-control" aria-label="Navegación por rondas">
+        <button type="button" className="button secondary icon-button" aria-label="Primera ronda" onClick={() => selectRound(0)} disabled={roundIndex === 0}>
+          <ChevronFirst size={20} aria-hidden="true" />
+        </button>
+        <button type="button" className="button secondary icon-button" aria-label="Ronda anterior" onClick={() => selectRound(roundIndex - 1)} disabled={roundIndex === 0}>
+          <ChevronLeft size={20} aria-hidden="true" />
+        </button>
+        <select aria-label="Seleccionar ronda" value={roundIndex} onChange={(event) => selectRound(Number(event.target.value))}>
+          {rounds.map((round, index) => <option key={round.number} value={index}>Ronda {round.number} de {rounds.length}</option>)}
+        </select>
+        <button type="button" className="button secondary icon-button" aria-label="Ronda siguiente" onClick={() => selectRound(roundIndex + 1)} disabled={roundIndex === last}>
+          <ChevronRight size={20} aria-hidden="true" />
+        </button>
+        <button type="button" className="button secondary icon-button" aria-label="Última ronda" onClick={() => selectRound(last)} disabled={roundIndex === last}>
+          <ChevronLast size={20} aria-hidden="true" />
+        </button>
+      </nav>
+      <p className="sr-only" role="status">Ronda {current.number} de {rounds.length}</p>
+      <CombatBoard mode={result.mode} field={current.openField ? battlefield(result.mode, 100) : result.field}
+        round={current} unitIndex={units} />
+      {events.length > 0 && <ul className="combat-round-events" aria-label="Eventos de la ronda">
+        {events.map((event) => <li key={event}>{event}</li>)}
+      </ul>}
+      <h4 className="combat-round-detail">Parte de la ronda {current.number}</h4>
+      <div className="combat-result-grid">{current.sides.map((side, i) => <Forces key={SIDES[i]} side={i as SideIndex}
+        units={side} unitIndex={units} lossesLabel="Bajas en ronda" />)}</div>
+    </>}
+    <details className="combat-run-settings combat-final-report" open={current ? undefined : true}>
+      <summary>Resumen final por unidad</summary>
+      <div className="combat-result-grid">{result.sides.map((side, i) => <Forces key={SIDES[i]} side={i as SideIndex}
+        units={side} unitIndex={units} lossesLabel="Bajas totales" />)}</div>
+    </details>
+    {result.warnings.length > 0 && <ul className="combat-warning">{result.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
   </section>;
 }
 
@@ -390,7 +274,9 @@ function UnitCatalog({ units, mode }: { units: BattleUnit[]; mode: CombatMode })
           ].filter((source): source is string => !!source && isExternal(source)))];
           const alternatives = Object.values(unit.weapons ?? {}).slice(1);
           const estimate = unit.estimate || unit.estimated || unit.supportEstimate;
-          return <tr key={unit.id}><th scope="row">{unit.name}
+          return <tr key={unit.id}><th scope="row"><span className="combat-unit-label">
+            <CombatUnitIcon unitId={unit.id} />{unit.name}
+          </span>
             {estimate && <small>{unit.note ?? 'Parámetros de apoyo estimados.'}</small>}
             {alternatives.length > 0 && <details className="combat-weapons"><summary>Armas alternativas</summary>
               {alternatives.map((weapon, i) => <small key={i}>{weapon.name ? weapon.name + ' · ' : ''}{format(weapon.damage)} de daño
@@ -434,16 +320,33 @@ function loadExample(example: CombatExample, units: Map<string, BattleUnit>): Ar
   };
 }
 
-export function Combat({ units, examples = [] }: { units: CombatCatalog; examples?: CombatExample[] }) {
-  const [mode, setMode] = useState<CombatMode>('land');
+export function Combat({ units, examples = [], cities = [], merchantCapacity }: {
+  units: CombatCatalog; examples?: CombatExample[]; cities?: LedgerRecord<City>[]; merchantCapacity?: number;
+}) {
+  const [view, setView] = useState<CombatMode | 'barbarians' | 'alerts'>('land');
+  const [alertsOpened, setAlertsOpened] = useState(false);
   const [arenas, setArenas] = useState(() => ({ land: initialArena('land'), naval: initialArena('naval') }));
+  const [farmArmy, setFarmArmy] = useState(() => initialArena('land').sides[0]);
+  const isFarm = view === 'barbarians';
+  const isAlert = view === 'alerts';
+  const mode: CombatMode = view === 'naval' ? 'naval' : 'land';
   const arena = arenas[mode];
   const currentUnits = units[mode];
   const unitIndex = useMemo(() => new Map(currentUnits.map((unit) => [unit.id, unit])), [currentUnits]);
   const options = [...examples.filter((example) => example.mode === mode), syntheticExample(mode, currentUnits)];
   const initial: [CountMap, CountMap] = [counts(arena.sides[0]), counts(arena.sides[1])];
   const canRun = total(initial[0]) > 0 && (total(initial[1]) > 0 || (mode === 'land' && arena.wallLevel > 0));
-  const currentRound = arena.result?.rounds[arena.round];
+  const scenario = {
+    mode,
+    units: currentUnits,
+    sides: arena.sides.map((side, i) => ({ ...side, army: initial[i] })),
+    fieldLevel: arena.fieldLevel,
+    wallLevel: mode === 'land' ? arena.wallLevel : 0,
+    wallStats: mode === 'land' ? arena.wallStats : undefined,
+    seed: arena.seed,
+    includeSlots: true,
+  };
+  const preview = !isFarm && !isAlert && canRun && !arena.result ? simulateCombat({ ...scenario, maxRounds: 1 }).rounds[0] : undefined;
 
   function replace(patch: Partial<Arena>) {
     setArenas((old) => ({ ...old, [mode]: { ...old[mode], ...patch } }));
@@ -458,20 +361,18 @@ export function Combat({ units, examples = [] }: { units: CombatCatalog; example
   }
   function run() {
     if (!canRun) return;
+    if (arena.reinforcements.some((row) => !row.unitId || row.round > arena.maxRounds)) {
+      replace({ result: null, error: 'Elige una unidad para cada refuerzo y una ronda dentro de la duración máxima.' });
+      return;
+    }
     try {
-      const [left, right] = arena.sides;
       const result = simulateCombat({
-        mode,
-        units: currentUnits,
-        sides: [{ ...left, army: initial[0] }, { ...right, army: initial[1] }],
-        fieldLevel: arena.fieldLevel,
-        wallLevel: mode === 'land' ? arena.wallLevel : 0,
-        wallStats: mode === 'land' ? arena.wallStats : undefined,
+        ...scenario,
         maxRounds: arena.maxRounds,
-        seed: arena.seed,
-      }) as unknown as CombatResult;
+        reinforcements: arena.reinforcements.map(({ round, side, unitId, count }) => ({ round, side, army: { [unitId]: count } })),
+      });
       replace({ result, round: 0, error: '' });
-      requestAnimationFrame(() => document.getElementById('combat-result-title')?.scrollIntoView({ block: 'nearest' }));
+      requestAnimationFrame(() => document.getElementById('combat-result-title')?.scrollIntoView({ block: 'start' }));
     } catch (error) {
       replace({ result: null, round: 0, error: error instanceof Error ? error.message : 'Ha fallado el cálculo de este escenario.' });
     }
@@ -479,13 +380,32 @@ export function Combat({ units, examples = [] }: { units: CombatCatalog; example
 
   return <div className="combat-workbench">
     <section className="hero-dash combat-hero">
-      <div><h1>Simulador de combate</h1><p className="hero-intro">Configura los dos bandos y compara el despliegue, la moral y las bajas por ronda.</p></div>
-      <div className="combat-mode" role="group" aria-label="Tipo de batalla">
-        <button type="button" aria-pressed={mode === 'land'} onClick={() => setMode('land')}><Swords size={18} aria-hidden="true" />Terrestre</button>
-        <button type="button" aria-pressed={mode === 'naval'} onClick={() => setMode('naval')}><Ship size={18} aria-hidden="true" />Naval</button>
+      <div><h1>{isAlert ? 'Alertas de ataque' : isFarm ? 'Farmeo bárbaro' : 'Simulador de combate'}</h1><p className="hero-intro">
+        {isAlert ? 'Evalúa la fuerza enemiga, los refuerzos y los recursos expuestos.'
+          : isFarm ? 'Prepara la expedición, calcula la carga y prueba tu ejército.'
+          : 'Configura los dos bandos y compara el despliegue, la moral y las bajas por ronda.'}
+      </p></div>
+      <div className="combat-mode" role="group" aria-label="Vista de Combate">
+        <button type="button" aria-pressed={view === 'land'} onClick={() => setView('land')}><Swords size={18} aria-hidden="true" />Terrestre</button>
+        <button type="button" aria-pressed={view === 'naval'} onClick={() => setView('naval')}><Ship size={18} aria-hidden="true" />Naval</button>
+        <button type="button" aria-pressed={isFarm} onClick={() => setView('barbarians')}><Tent size={18} aria-hidden="true" />Bárbaros</button>
+        <button type="button" aria-pressed={isAlert} onClick={() => { setAlertsOpened(true); setView('alerts'); }}>
+          <BellRing size={18} aria-hidden="true" />Alertas
+        </button>
       </div>
     </section>
 
+    {alertsOpened && <div hidden={!isAlert}><AttackAdvisor units={units} cities={cities} merchantCapacity={merchantCapacity}
+      renderReport={(result, round, selectRound) => isAlert && <BattleResults result={result} roundIndex={round} selectRound={selectRound}
+        units={new Map(units[result.mode].map((unit) => [unit.id, unit]))} />} /></div>}
+    {!isAlert && (isFarm ? <BarbarianExpedition units={currentUnits}
+      attacker={{ ...farmArmy, army: counts(farmArmy) }}
+      applyArmy={(army) => setFarmArmy((side) => ({ ...side, army: Object.fromEntries(
+        Object.entries(army).map(([id, quantity]) => [id, String(quantity)])) }))}
+      armyEditor={<ArmyEditor key="barbarian-attacker" side={0} mode="land" state={farmArmy}
+        units={currentUnits.filter((unit) => !isBarbarian(unit))} unitIndex={unitIndex} update={setFarmArmy} />}
+      renderReport={(result, round, selectRound) => <BattleResults result={result} roundIndex={round}
+        selectRound={selectRound} units={unitIndex} />} /> : <>
     <section className="panel combat-settings" aria-label="Parámetros del combate">
       <div className="combat-settings-main">
         <NumberField id="combat-field-level" label={mode === 'land' ? 'Intendencia' : 'Mayor nivel de puerto o astillero'}
@@ -529,21 +449,24 @@ export function Combat({ units, examples = [] }: { units: CombatCatalog; example
           </div>
         </fieldset>}
       </details>
+      <ReinforcementEditor rows={arena.reinforcements} units={currentUnits}
+        update={(reinforcements) => edit({ reinforcements })} />
     </section>
 
     <div className="combat-layout">
       <ArmyEditor key={mode + '-0'} side={0} mode={mode} state={arena.sides[0]} units={currentUnits} unitIndex={unitIndex} update={(value) => changeSide(0, value)} />
-      <Board mode={mode} level={arena.fieldLevel} wall={mode === 'land' ? arena.wallLevel : 0}
-        round={currentRound} initial={initial} unitIndex={unitIndex} />
       <ArmyEditor key={mode + '-1'} side={1} mode={mode} state={arena.sides[1]} units={currentUnits} unitIndex={unitIndex} update={(value) => changeSide(1, value)} />
     </div>
     <div className="combat-run">
       <button type="button" className="button primary" onClick={run} disabled={!canRun}><Play size={18} aria-hidden="true" />Simular combate</button>
-      <p className="quiet">{!canRun ? 'Completa ambos bandos o defiende con una muralla.' : 'Calcula hasta ' + arena.maxRounds + ' rondas.'}</p>
+      {!canRun && <p className="quiet">{mode === 'land' ? 'Añade tropas a ambos bandos o al atacante y a la muralla.' : 'Añade barcos a ambos bandos.'}</p>}
     </div>
     {arena.error && <p className="panel field-message" role="alert">{arena.error}</p>}
     <div aria-live="polite" className="sr-only">{arena.result && ('Simulación completada en ' + arena.result.rounds.length + ' rondas. ' + arena.result.reason)}</div>
     {arena.result && <BattleResults result={arena.result} roundIndex={arena.round} selectRound={(round) => replace({ round })} units={unitIndex} />}
+    {!arena.result && <CombatBoard mode={mode} field={battlefield(mode, preview?.openField ? 100 : arena.fieldLevel)}
+      initial={initial} preview={preview} garrison={garrisonLimit(mode, arena.fieldLevel, scenario.wallLevel)} unitIndex={unitIndex} />}
     <UnitCatalog key={mode} units={currentUnits} mode={mode} />
+    </>)}
   </div>;
 }

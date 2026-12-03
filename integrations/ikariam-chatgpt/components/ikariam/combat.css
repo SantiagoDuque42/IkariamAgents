@@ -4,9 +4,41 @@
   gap: 17px;
   --combat-attack: #88442d;
   --combat-defense: #176778;
-  --combat-field: #192d3c;
-  --combat-text: #eef9fa;
-  --combat-soft: #b6cbd4;
+}
+
+.combat-unit-icon {
+  display: inline-block;
+  width: var(--combat-icon-size, 30px);
+  max-width: 100%;
+  aspect-ratio: 1;
+  flex: none;
+  background-repeat: no-repeat;
+  background-size: 400% 400%;
+}
+
+.combat-unit-label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+}
+
+.combat-unit-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.combat-unit-picker > .combat-unit-icon {
+  --combat-icon-size: 27px;
+  position: absolute;
+  inset-inline-start: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.combat-unit-picker:has(.combat-unit-icon) > select {
+  padding-inline-start: 36px;
 }
 
 .combat-hero {
@@ -19,6 +51,8 @@
 
 .combat-mode {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 3px;
   align-items: center;
   border: 1px solid #b8d4d65e;
@@ -119,6 +153,19 @@
   max-width: 225px;
 }
 
+.combat-reinforcements > p,
+.combat-reinforcements > button {
+  margin-top: 9px;
+}
+
+.combat-reinforcements .combat-upgrade-grid {
+  align-items: end;
+}
+
+.combat-reinforcements .field {
+  min-width: 95px;
+}
+
 .combat-upgrade-grid input,
 .combat-upgrade-grid select {
   width: 100%;
@@ -150,8 +197,8 @@
 
 .combat-layout {
   display: grid;
-  grid-template-columns: minmax(235px, .95fr) minmax(280px, 1.45fr) minmax(235px, .95fr);
-  grid-template-areas: 'attack board defense';
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'attack defense';
   align-items: start;
   gap: 14px;
 }
@@ -247,19 +294,19 @@
   border-top: 1px solid #edf0f1;
 }
 
-.combat-unit-list label {
+.combat-army-unit {
   display: grid;
   min-width: 0;
   line-height: 1.35;
 }
 
-.combat-unit-list label strong {
+.combat-army-unit strong {
   overflow-wrap: anywhere;
   font-size: .9rem;
   font-weight: 740;
 }
 
-.combat-unit-list label span {
+.combat-army-unit > span {
   color: var(--muted);
   font-size: .78rem;
 }
@@ -295,129 +342,6 @@
 .combat-remove:hover {
   background: #fbefec;
   color: var(--combat-attack);
-}
-
-.combat-board {
-  grid-area: board;
-  padding: 16px 15px 11px;
-  border: 1px solid #31515d;
-  border-radius: var(--radius);
-  background:
-    radial-gradient(ellipse at 48% 0%, #315767 0%, transparent 68%),
-    linear-gradient(132deg, #253d4a, var(--combat-field) 50%, #243949);
-  color: var(--combat-text);
-}
-
-.combat-board-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-bottom: 9px;
-}
-
-.combat-board h3 {
-  font-family: Georgia, Cambria, serif;
-  line-height: 1.14;
-  font-size: 1.46rem;
-  font-weight: 600;
-  letter-spacing: -.025em;
-  color: #f8fffc;
-}
-
-.combat-board-head p,
-.combat-board-note {
-  color: var(--combat-soft);
-  font-size: .83rem;
-  line-height: 1.45;
-  margin-top: 5px;
-}
-
-.combat-board-head > span {
-  color: var(--gold);
-  font-weight: 730;
-  font-size: .85rem;
-}
-
-.combat-lines {
-  border-collapse: separate;
-  border-spacing: 4px;
-  table-layout: fixed;
-  width: calc(100% + 8px);
-  margin-left: -4px;
-}
-
-.combat-lines thead th {
-  width: 37%;
-  color: #e0ecef;
-  font-size: .81rem;
-  padding-block: 3px 4px;
-}
-
-.combat-lines thead th:nth-child(2) {
-  width: 26%;
-  color: var(--combat-soft);
-}
-
-.combat-lines td,
-.combat-lines tbody th {
-  min-height: 43px;
-  padding: 7px 5px;
-  border: 1px solid #a4c2ce39;
-  border-radius: 5px;
-  text-align: center;
-}
-
-.combat-lines td {
-  background: #cf7d5622;
-  width: 35%;
-  font-size: .79rem;
-}
-
-.combat-lines td:last-child {
-  background: #64b9d226;
-}
-
-.combat-lines tbody th {
-  color: #e4eff1;
-  background: #0e25349a;
-  line-height: 1.25;
-  font-size: .78rem;
-  font-weight: 720;
-}
-
-.combat-lines tbody th span {
-  display: block;
-  color: var(--combat-soft);
-  font-size: .72rem;
-  font-weight: 450;
-  margin-top: 3px;
-}
-
-.combat-lines ul {
-  list-style: none;
-  padding: 0;
-}
-
-.combat-lines li + li {
-  margin-top: 2px;
-}
-
-.combat-lines li strong {
-  display: inline-block;
-  margin-right: .28em;
-  color: #fff;
-  font-variant-numeric: tabular-nums;
-}
-
-.combat-lines li span {
-  overflow-wrap: anywhere;
-}
-
-.combat-none {
-  color: #bad1d6;
-  font-size: .79rem;
 }
 
 .combat-run {
@@ -469,27 +393,63 @@
   font-weight: 785;
 }
 
-.combat-round-control {
-  display: flex;
-  align-items: end;
-  gap: 12px;
-  max-width: 520px;
-  padding-block: 15px;
-  margin-inline: auto;
+.combat-result-totals dd span {
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 540;
 }
 
-.combat-round-control label {
-  flex: 1;
-  min-width: 80px;
+.combat-round-control {
   display: grid;
-  gap: 5px;
-  font-weight: 750;
+  grid-template-columns: max-content max-content minmax(0, 1fr) max-content max-content;
+  align-items: center;
+  gap: 6px;
+  max-width: 430px;
+  margin: 16px auto 13px;
+}
+
+.combat-round-control .button {
+  padding-inline: 8px;
+  min-width: 36px;
+}
+
+.combat-round-control select {
+  min-height: 40px;
+  min-width: 0;
+  width: 100%;
+  padding-inline: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink-strong);
+  font-weight: 730;
   text-align: center;
 }
 
-.combat-round-control input {
-  width: 100%;
-  accent-color: var(--teal);
+.combat-round-events {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px 8px 31px;
+  margin-top: 13px;
+  background: #f5f8f7;
+  border: 1px solid #dce7e7;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: .87rem;
+  list-style: disc;
+}
+
+.combat-round-detail {
+  margin-block: 14px 8px;
+}
+
+.combat-final-report .combat-result-grid {
+  margin-top: 10px;
+}
+
+.combat-final-report + .combat-warning {
+  margin-top: 12px;
+  margin-bottom: 0;
 }
 
 .combat-force-summary {
@@ -641,13 +601,6 @@
   display: none;
 }
 
-@media (max-width: 1050px) {
-  .combat-layout {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'attack defense' 'board board';
-  }
-}
-
 @media (max-width: 675px) {
   .combat-hero {
     flex-direction: column;
@@ -666,7 +619,7 @@
 
   .combat-layout {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'attack' 'defense' 'board';
+    grid-template-areas: 'attack' 'defense';
   }
 
   .combat-army {

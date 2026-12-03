@@ -266,7 +266,7 @@ export function AtlasView({ own, center, initial, onPlan, onRecord, onSelect }: 
   function search(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const match = coordText.trim().match(/^\[?\s*(\d{1,3})\s*[:, ]\s*(\d{1,3})\s*\]?$/);
-    if (!match) { setSearchMessage('Escribe dos coordenadas, por ejemplo 44:89.'); return; }
+    if (!match) { setSearchMessage('Escribe dos coordenadas, por ejemplo 50:50.'); return; }
     const target = all?.find((row) => row[0] === Number(match[1]) && row[1] === Number(match[2]));
     if (!target) { setSearchMessage('Esa casilla no figura como isla en IkaDatos.'); return; }
     pick(target, true);
@@ -291,7 +291,7 @@ export function AtlasView({ own, center, initial, onPlan, onRecord, onSelect }: 
         </Select></Field>
         <label className="check"><input type="checkbox" checked={onlySac} onChange={(event) => { setOnlySac(event.target.checked); setListPage(0); }} /> Islas con SAC</label>
         <form className="map-search" onSubmit={search}>
-          <Field label="Coordenadas"><input value={coordText} onChange={(event) => setCoordText(event.target.value)} placeholder="44:89" /></Field>
+          <Field label="Coordenadas"><input value={coordText} onChange={(event) => setCoordText(event.target.value)} placeholder="50:50" /></Field>
           <button type="submit" className="button icon-button secondary" aria-label="Buscar isla"><Search size={19} /></button>
         </form>
       </div>
