@@ -1,10 +1,10 @@
 {
-  "captured_at": "2026-11-24",
-  "site_source_commit": "d514e2695384ea054c5ce6f5b6c5c11df2a388d0",
-  "plugin_version": "1.5.0",
-  "plugin_release": "pluginrel_6b05e1bbe68c8191a74acec0885767c8",
+  "captured_at": "2026-12-03",
+  "site_source_commit": "5bc0cb7f52ec1a2b1df4c7bd787cbb17133704c9",
+  "plugin_version": "1.19.0",
+  "plugin_release": "pluginrel_6b0ff89dfdd881918d1d6038ff45523b",
   "base_repository_commit": "9ab1727218547ca2e906bc7f2ca010badcdeeb6e",
-  "public_fixtures": "Fictitious map, empty players and inventory; private observations, reports and project memory omitted.",
+  "public_fixtures": "Fictitious map, empty players and inventory. Account settings, turn journals and private project memory stay outside this repository.",
   "learning_policy_version": "1.0.0",
-  "combat_model_version": "1.1.0"
+  "combat_model_version": "1.2.0"
 }
