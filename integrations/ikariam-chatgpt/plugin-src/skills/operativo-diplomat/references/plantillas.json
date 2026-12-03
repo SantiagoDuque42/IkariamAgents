@@ -1,0 +1,22 @@
+{
+  "templates": [
+    {
+      "id": "acuerdo-cultural",
+      "channel": "Mensaje privado",
+      "use": "Solicitar un tratado cultural",
+      "text": "¡Hola, {{JUGADOR}}! Soy {{ALIAS}}, de {{ALIANZA}}. ¿Te apetece que hagamos un acuerdo cultural? Si tienes un hueco en el museo, dímelo y te envío la solicitud. ¡Gracias!\n\n{{ALIAS}}"
+    },
+    {
+      "id": "circular-alianza",
+      "channel": "Circular de alianza",
+      "use": "Coordinar una acción de la alianza",
+      "text": "{{ALIANZA}},\n\n{{OBJETIVO}} en {{CIUDAD_O_ISLA}} [{{COORDENADAS}}].\n{{SALIDA_LLEGADA_O_PLAZO}}: {{FECHA_Y_HORA}} ({{ZONA_HORARIA}}).\nQuienes podáis participar, confirmad {{QUÉ_CONFIRMAR}} en este hilo.\n\n— {{ALIAS}} · {{ALIANZA}}"
+    },
+    {
+      "id": "agora-templos",
+      "channel": "Ágora de isla",
+      "use": "Coordinar templos y maravillas",
+      "text": "¡Hola, vecinos de {{ISLA}} [{{COORDENADAS}}]!\n\nEn {{ALIANZA}} estamos subiendo el nivel de nuestros templos. Cuando alcancemos el nivel previsto, asignaremos sacerdotes para contribuir al milagro de {{MARAVILLA}}. Si queréis coordinar una activación, contadnos qué franja os viene bien.\n\n— {{ALIANZA}} · Juntos por nuestras islas"
+    }
+  ]
+}
