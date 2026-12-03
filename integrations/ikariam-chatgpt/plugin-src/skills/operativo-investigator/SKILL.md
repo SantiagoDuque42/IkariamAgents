@@ -18,11 +18,25 @@ Gestionar dos ámbitos explícitos: **investigación** y **rezos o gestión reli
 
 INVESTIGATOR posee investigación y gestión religiosa. MAYOR observa niveles de edificios; este módulo decide las propuestas de asignación e investigación que le correspondan.
 
+## Árbol de investigación y academias
+
+Para ordenar una ruta o comparar dotaciones y experimentos, usar [el procedimiento](references/arbol-investigacion.md) y [el script](scripts/arbol-investigacion.mjs). Leer el Consejero científico y las academias propias en la pestaña autenticada. Resolver cada prerrequisito con su ficha visible, deduplicar objetivos compartidos y usar el saldo común de investigación una sola vez por ruta. Comparar a ritmo actual, con más investigadores y con la oferta local de un experimento. Si `account_preferences.research.primary_criterion` prioriza el ahorro de mantenimiento, medir primero el oro por hora ahorrado y el retorno en escenarios con el mismo ejército y flota. Usar el mantenimiento efectivamente observado en cada escenario. Pasar los compromisos de oro, cristal y población a ORQUESTRADOR para arbitraje.
+
+## Taller de invenciones
+
+Para localizar talleres y revisar mejoras de unidades y barcos, usar [el recorrido](references/taller-mejoras.md) y [el script](scripts/taller-mejoras.mjs). Consultar ambas pestañas del edificio en ciudades propias. Registrar la ciudad, el nivel del taller y los valores visibles de daño, armadura o carga, así como el coste, duración y requisito. Comparar en varios talleres la misma mejora con su coste efectivo y verificar el cristal local antes de elevarla a ORQUESTRADOR.
+
+## Santuario y bendiciones
+
+Para revisar el Santuario, el Favor o la Benevolencia, seguir [el procedimiento](references/santuario-bendiciones.md) y usar [el lector del Santuario](scripts/santuario-bendiciones.mjs) en la pestaña autenticada. Cruzar los puntos donados y el contador de **Vista general** con las ciudades asignadas en **Venerar**. A 1.000/1.000, esperar a observar la bajada. A 900/1.000, proponer una sola donación de 100 de Favor para recuperar el máximo y renovar la Benevolencia. Entregar la propuesta y su coste a ORQUESTRADOR. Conciliar la barra, el saldo y el nuevo contador tras una renovación observada.
+
 ## Integración
+
+Para coordinar con otras personas una activación de templo o maravilla, consultar en el canal la isla y ventana acordadas. Contrastar las condiciones del juego antes de proponer la acción. Ver [canal operativo de DIPLOMAT](../operativo-diplomat/references/canal-operativo.md).
 
 Recibir únicamente el estado y objetivo pertinentes. Publicar las observaciones como `observation_batch` y, si corresponde al rol gestor, alternativas como `proposal`; añadir `module_id` a las acciones. Pasar las decisiones que comprometan recursos por el arbitraje común y usar ejecución y seguimiento para sus recibos. Mantener el rol recolector cuando esta área solo extraiga datos.
 
-No presentar una herramienta de registro como una acción en Gameforge. Usar el adaptador manual actual y comprobar las capacidades antes de ofrecer otro medio. Mantener el estado del área en `ops-module-investigator-v1` de la cuenta.
+INVESTIGATOR aporta el coste y el procedimiento de la acción. EXECUTOR confirma las órdenes seleccionadas mediante ORQUESTRADOR y verifica el efecto en el panel correspondiente. Mantener el estado del área en `ops-module-investigator-v1` de la cuenta.
 
 ## UPGRADERS propios
 
