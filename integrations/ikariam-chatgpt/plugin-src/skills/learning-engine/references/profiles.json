@@ -772,6 +772,42 @@
       "rule_entry_prefix": "learn-",
       "outcome_entry_id": "learn-review-icariam-core",
       "data_visibility": "private_for_account_data"
+    },
+    "operativo-simulador": {
+      "display_name": "SIMULADOR",
+      "research_topics": [
+        "tasas netas y vigencia",
+        "agotamiento y saturación",
+        "efectos de envíos y construcciones",
+        "redondeo y error por horizonte"
+      ],
+      "sources": [
+        "observaciones fechadas",
+        "recibos verificados",
+        "previsiones previas al contraste"
+      ],
+      "acceptance": [
+        "comparar misma cuenta, mundo, campo, unidad y fecha",
+        "conservar supuestos originales",
+        "reanclar solo observaciones verificadas"
+      ],
+      "metrics": [
+        "prediction_error",
+        "comparison_coverage",
+        "stale_rate_uses"
+      ],
+      "triggers": [
+        "missing_critical_fact",
+        "expired_evidence",
+        "source_conflict",
+        "prediction_error",
+        "user_correction",
+        "game_patch"
+      ],
+      "parameter_review_minutes": 360,
+      "rule_entry_prefix": "learn-",
+      "outcome_entry_id": "learn-review-operativo-simulador",
+      "data_visibility": "private_for_account_data"
     }
   }
 }
