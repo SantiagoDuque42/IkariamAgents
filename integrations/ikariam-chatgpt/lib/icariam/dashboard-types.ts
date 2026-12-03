@@ -11,7 +11,7 @@ export type Account = {
 };
 export type City = {
   name?: string; capital?: boolean; island_resource?: MapResource; coordinates?: Coordinate;
-  buildings?: Record<string, number>; stocks?: Stock; capacity?: Stock; net_per_hour?: Stock;
+  buildings?: Record<string, number>; stocks?: Stock; capacity?: Stock; protected?: Stock; net_per_hour?: Stock;
   population?: number; satisfaction?: number; corruption_pct?: number;
   observed_at?: string; source?: string; notes?: string; _field_observed_at?: Record<string, string>;
 };

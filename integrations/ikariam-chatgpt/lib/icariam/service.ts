@@ -26,7 +26,7 @@ export async function runTool(name:string,raw:unknown,userId:string|null,db?:D1D
  if(name==='simulate_battle'){
   const units=combatUnits[a.mode as 'land'|'naval'];
   const known=new Set(units.map(unit=>unit.id));
-  for(const side of a.sides)for(const id of [...Object.keys(side.army),...Object.keys(side.upgrades??{})]){
+  for(const side of [...a.sides,...(a.reinforcements??[])])for(const id of [...Object.keys(side.army),...Object.keys(side.upgrades??{})]){
    if(!known.has(id))throw new ToolError('unknown_unit','Unidad fuera del catálogo de esta modalidad: '+id+'.');
   }
   try{return simulateCombat({...a,units});}

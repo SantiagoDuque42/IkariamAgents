@@ -36,8 +36,10 @@ const calcs=z.discriminatedUnion('operation',[
 ]);
 const combatMode=z.enum(['land','naval']);
 const combatUpgrade=z.number().int().min(0).max(600);
+const combatArmy=z.record(id,z.number().int().min(0).max(100000))
+ .refine(x=>Object.keys(x).length<=40,'Demasiadas unidades distintas.');
 const combatSide=z.object({
- army:z.record(id,z.number().int().min(0).max(100000)).refine(x=>Object.keys(x).length<=40,'Demasiadas unidades distintas.'),
+ army:combatArmy,
  weapon:combatUpgrade.optional(),
  defense:combatUpgrade.optional(),
  upgrades:z.record(id,z.object({weapon:combatUpgrade.optional(),defense:combatUpgrade.optional()}).strict())
@@ -58,6 +60,11 @@ const schemas={
  combat_catalog:z.object({mode:combatMode.optional()}).strict(),
  simulate_battle:z.object({
   mode:combatMode,sides:z.array(combatSide).min(2).max(2),
+  reinforcements:z.array(z.object({
+   round:z.number().int().min(2).max(70),
+   side:z.enum(['attack','defense']),
+   army:combatArmy.refine(x=>Object.values(x).some(n=>n>0),'Introduce al menos una unidad de refuerzo.')
+  }).strict()).max(30).optional(),
   fieldLevel:z.number().int().min(0).max(100).optional(),
   wallLevel:z.number().int().min(0).max(100).optional(),
   wallStats:z.object({
@@ -120,7 +127,7 @@ const descriptions={
  get_history:'Lee el historial de revisiones de un registro de la cuenta del usuario actual.',
  audit_account:'Detecta riesgos con las últimas observaciones: vino, oro, capacidad, corrupción y antigüedad. No presume tasas faltantes ni ejecuta acciones.',
  combat_catalog:'Lista las unidades terrestres, bárbaras y navales del simulador de Ikariam con estadísticas, fuentes y ejemplos. mode: land para tierra, naval para mar.',
- simulate_battle:'Simula por rondas dos formaciones de Ikariam con unidades del catálogo, moral, reservas, munición, muralla terrestre y Fragua. sides[0] atacante, sides[1] defensor. army usa ID de unidad y cantidad. fieldLevel indica Intendencia en tierra o el mayor nivel de Puerto/Astillero en mar. Indica mejoras de taller por bando o ID de unidad y, si los has medido, los valores por tramo de muralla. Devuelve estimaciones de combate dentro del juego.',
+ simulate_battle:'Simula por rondas dos formaciones de Ikariam con unidades del catálogo, moral, reservas, munición, muralla terrestre y Fragua. sides[0] atacante, sides[1] defensor. army usa ID de unidad y cantidad. reinforcements indica ronda de entrada desde la 2, bando y ejército. fieldLevel indica Intendencia en tierra o el mayor nivel de Puerto/Astillero en mar. Indica mejoras de taller por bando o ID de unidad y, si los has medido, los valores por tramo de muralla. Devuelve estimaciones de combate dentro del juego.',
  search_atlas_map:'Consulta la copia fechada del mapa de Atlas España (s74-es) de IkaDatos. Admite coordenada exacta (X e Y), radio en casillas, recurso y nivel mínimo, nivel mínimo de aserradero, maravilla, alianza observada, mínimo de plazas y paginación. Con account_id contrasta las ciudades propias registradas. Devuelve cobertura y fecha; verifica las plazas en el juego.',
  calculate:'Cálculos deterministas de proyección, recursos pendientes, capacidad de transporte, retorno, investigación y corrupción colonial de referencia. Usa datos efectivos aportados; no inventa costes ni bonificaciones.'
 };

@@ -28,13 +28,15 @@ const PRIORITIES = {
 const TIER_DAMAGE = [0,.075,.075,.1,.125,.15];
 const TIER_ARMOR = [0,0,10,10,20,20];
 const WALL_ID = 'muralla';
+const SIDE_LABELS = ['Atacante', 'Defensor'];
 const LAND_MACHINES = new Set(['steam-giant','battering-ram','catapult','mortar','gyrocopter','bombardier']);
-export const COMBAT_MODEL_VERSION = '1.1.0';
+export const COMBAT_MODEL_VERSION = '1.2.0';
 export const COMBAT_ASSUMPTIONS = [
   'Catálogo heredado: comprobar estadísticas y mejoras en la versión del servidor.',
   'Puntería, reparto de daño, moral y curación son aproximaciones pendientes de calibración.',
   'Munición agrupada por tipo; no modela cargadores individuales ni rotaciones manuales.',
-  'Escenario cerrado: no incluye llegadas, retiradas, cambio de milagro ni órdenes entre rondas.',
+  'Los refuerzos entran al inicio de la ronda indicada si continúa el combate. Comparten moral, mejoras y Fragua con su bando.',
+  'No se simulan retiradas manuales, cambios de milagro ni rotaciones de unidades.',
 ];
 const MECHANICS = [
   'https://gameforge.com/en-GB/games/ikariam-battlefield.html',
@@ -87,21 +89,29 @@ function supported(u) {
     && [...LINE_ROLES, 'healer', 'morale', 'reserve'].includes(u.role);
 }
 
-function sideState(input, catalog, warnings, excluded, label) {
-  const groups = [];
-  for (const [id, amount] of Object.entries(input?.army ?? {})) {
+function addArmy(state, army, catalog, warnings, excluded, label) {
+  const { groups } = state;
+  const admitted = {};
+  for (const [id, amount] of Object.entries(army ?? {})) {
     const count = boundedInt(amount, 0, 100000);
     if (!count) continue;
     const unit = catalog.get(id);
     if (!supported(unit)) {
-      excluded[id] = count;
+      excluded[id] = (excluded[id] ?? 0) + count;
       warnings.add(label + ' · ' + (unit?.name ?? id) + ' queda fuera del cálculo por falta de estadísticas utilizables.');
       continue;
     }
     if (unit.estimated || unit.estimate || unit.supportEstimate) warnings.add('Estadísticas estimadas para ' + unit.name + '.');
     const ammunition = unit.ammo ?? unit.weapons?.[0]?.ammo;
-    groups.push({ unit, start: count, count, veterans: [],
-      ammo: ammunition == null ? null : count * boundedInt(ammunition, 0, 100) });
+    let group = groups.find((entry) => entry.unit.id === id);
+    if (!group) {
+      group = { unit, start: 0, count: 0, veterans: [], ammo: ammunition == null ? null : 0 };
+      groups.push(group);
+    }
+    group.start += count;
+    group.count += count;
+    if (group.ammo !== null) group.ammo += count * boundedInt(ammunition, 0, 100);
+    admitted[id] = count;
   }
   // Reports put weaker front and bombing units first. Compare base damage within a class.
   groups.sort((a, b) => {
@@ -112,14 +122,20 @@ function sideState(input, catalog, warnings, excluded, label) {
     return (weakerFirst ? difference : -difference) || a.unit.id.localeCompare(b.unit.id);
   });
   const combatants = groups.filter((g) => LINE_ROLES.includes(g.unit.role));
-  return {
-    groups, morale: 100,
-    immuneMorale: combatants.length > 0 && combatants.every((g) => g.unit.faction === 'barbarian'),
+  state.immuneMorale = combatants.length > 0 && combatants.every((g) => g.unit.faction === 'barbarian');
+  return admitted;
+}
+
+function sideState(input, catalog, warnings, excluded, label) {
+  const state = {
+    groups: [], morale: 100,
     weapon: boundedInt(input?.weapon, 0, 600),
     defense: boundedInt(input?.defense, 0, 600),
     forge: boundedInt(input?.forge, 0, 5),
     upgrades: input?.upgrades ?? {},
   };
+  addArmy(state, input?.army, catalog, warnings, excluded, label);
+  return state;
 }
 
 function wallSpec(level, override) {
@@ -172,7 +188,12 @@ function deploy(state, field, walls, siege, mode) {
             (descending ? b.unit.damage - a.unit.damage : a.unit.damage - b.unit.damage)
             || a.unit.id.localeCompare(b.unit.id));
         }
-        return preferred.find((g) => g.unit.role === r && g.available > 0 && g.unit.size <= capacity);
+        const candidates = preferred.filter((g) => g.unit.role === r && g.available > 0 && g.unit.size <= capacity);
+        if (mode === 'land' && role === 'front' && r === 'front') {
+          // A full heavy infantry slot takes priority over a partially filled slot.
+          return candidates.find((g) => g.available >= Math.floor(capacity / g.unit.size)) ?? candidates[0];
+        }
+        return candidates[0];
       }).find(Boolean);
       if (group) slots.push({ role, position, group, units: takeSquad(group, capacity) });
     }
@@ -197,6 +218,14 @@ function snapshotFormation(slots, state) {
     (formations[role] ??= {})[g.unit.id] = g.available;
   }
   return formations;
+}
+
+function snapshotSlots(slots) {
+  return slots.map(({ role, position, group, units }) => {
+    const deployed = units.length;
+    const remaining = units.reduce((count, unit) => count + Number(unit.hp > 0), 0);
+    return { role, position, unitId: group?.unit.id ?? WALL_ID, deployed, remaining, losses: deployed - remaining };
+  });
 }
 
 const alive = (slot) => slot.units.some((u) => u.hp > 0);
@@ -311,7 +340,10 @@ function assessEnd(states, wallIntact) {
   return { winner, reason };
 }
 
-export function simulateCombat({ mode = 'land', units = [], sides = [], fieldLevel, wallLevel, wallStats, maxRounds, seed } = {}) {
+export function simulateCombat({
+  mode = 'land', units = [], sides = [], fieldLevel, wallLevel, wallStats, maxRounds, seed,
+  reinforcements = [], includeSlots = false,
+} = {}) {
   const theatre = mode === 'naval' ? 'naval' : 'land';
   const field = battlefield(theatre, fieldLevel);
   const wallLevelUsed = theatre === 'land' ? boundedInt(wallLevel, 0, 100) : 0;
@@ -329,11 +361,29 @@ export function simulateCombat({ mode = 'land', units = [], sides = [], fieldLev
     warnings.add('Las estadísticas de la muralla son una aproximación del balance posterior a Horizontes Infinitos.');
   }
   const excluded = [Object.create(null), Object.create(null)];
-  const states = ['Atacante','Defensor'].map((label, i) => sideState(sides[i], catalog, warnings, excluded[i], label));
+  const states = SIDE_LABELS.map((label, i) => sideState(sides[i], catalog, warnings, excluded[i], label));
   const roundLimit = boundedInt(maxRounds, 1, 70, 30);
+  const schedule = new Map();
+  for (const reinforcement of reinforcements) {
+    const { round, side } = reinforcement;
+    if (!Number.isInteger(round) || round < 2 || round > 70 || !['attack', 'defense'].includes(side)) {
+      throw new Error('Cada refuerzo requiere un bando y una ronda entre 2 y 70.');
+    }
+    if (round > roundLimit) continue;
+    if (!schedule.has(round)) schedule.set(round, []);
+    schedule.get(round).push(reinforcement);
+  }
+  const lastArrival = Math.max(0, ...schedule.keys());
   let outcome = { winner: 'draw', reason: 'Límite de rondas alcanzado con ambos bandos aún en combate.' };
   let inactivity = 0;
   for (let number = 1; number <= roundLimit; number++) {
+    const arrived = [{}, {}];
+    for (const { side, army } of schedule.get(number) ?? []) {
+      const i = side === 'attack' ? 0 : 1;
+      const admitted = addArmy(states[i], army, catalog, warnings, excluded[i], SIDE_LABELS[i]);
+      for (const [id, count] of Object.entries(admitted)) arrived[i][id] = (arrived[i][id] ?? 0) + count;
+    }
+    const hasArrivals = arrived.some((army) => Object.keys(army).length > 0);
     const open = armySize(states[1]) > limit;
     const used = open ? makeField(theatre, 4, field.level) : field;
     const showWalls = !open && numberOfWalls(walls) > 0;
@@ -363,11 +413,13 @@ export function simulateCombat({ mode = 'land', units = [], sides = [], fieldLev
     });
     const wallRemaining = showWalls ? numberOfWalls(walls) : 0;
     rounds.push({ number, fieldTier: used.tier, openField: open, wallRemaining,
+      ...(hasArrivals ? { reinforcements: arrived } : {}),
+      ...(includeSlots ? { slots: slots.map(snapshotSlots) } : {}),
       sides: states.map((s, i) => recap(s, previous[i], formations[i])) });
     const end = assessEnd(states, showWalls && wallRemaining === walls.length);
     if (end) { outcome = end; break; }
-    inactivity = damage ? 0 : inactivity + 1;
-    if (inactivity >= 3 && states.every((s) => s.morale >= 100 || s.immuneMorale)) {
+    inactivity = damage || hasArrivals ? 0 : inactivity + 1;
+    if (inactivity >= 3 && number >= lastArrival && states.every((s) => s.morale >= 100 || s.immuneMorale)) {
       outcome = { winner: 'draw', reason: 'Bloqueo durante tres rondas sin daño ni retirada por moral.' };
       break;
     }

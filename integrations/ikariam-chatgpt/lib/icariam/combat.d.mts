@@ -19,6 +19,15 @@ export interface BattleUnit extends Weapon {
 }
 type Upgrade = { weapon?: number; defense?: number };
 type Army = Upgrade & { army: UnitCounts; forge?: number; upgrades?: Record<string, Upgrade> };
+export type Reinforcement = { round: number; side: 'attack' | 'defense'; army: UnitCounts };
+export type CombatSlot = {
+  role: 'front' | 'flank' | 'ranged' | 'artillery' | 'air' | 'antiAir' | 'wall';
+  position: number;
+  unitId: string;
+  deployed: number;
+  remaining: number;
+  losses: number;
+};
 export interface CombatInput {
   mode: CombatMode;
   units: BattleUnit[];
@@ -28,9 +37,20 @@ export interface CombatInput {
   wallStats?: { hp?: number; armor?: number; damage?: number };
   maxRounds?: number;
   seed?: number;
+  reinforcements?: Reinforcement[];
+  includeSlots?: boolean;
 }
 type Battlefield = { tier: number; level: number; label: string; lanes: Record<string, { slots: number; capacity: number }> };
 type SideSummary = { morale: number; remaining: UnitCounts; losses: UnitCounts; ammo: UnitCounts; formations?: Record<string, UnitCounts> };
+export type CombatRound = {
+  number: number;
+  fieldTier: number;
+  openField: boolean;
+  wallRemaining: number;
+  sides: [SideSummary, SideSummary];
+  reinforcements?: [UnitCounts, UnitCounts];
+  slots?: [CombatSlot[], CombatSlot[]];
+};
 export interface BattleResult {
   modelVersion: string;
   assumptions: string[];
@@ -41,7 +61,7 @@ export interface BattleResult {
   garrisonLimit: number;
   seed: number;
   roundMinutes: number;
-  rounds: { number: number; fieldTier: number; openField: boolean; wallRemaining: number; sides: [SideSummary, SideSummary] }[];
+  rounds: CombatRound[];
   sides: [SideSummary, SideSummary];
   warnings: string[];
   excluded: [UnitCounts, UnitCounts];

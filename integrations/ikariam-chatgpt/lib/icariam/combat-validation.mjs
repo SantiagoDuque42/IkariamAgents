@@ -10,9 +10,14 @@ const mean = (xs) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : nul
 export function compareBattleReport({ scenario, observed, provenance }) {
   if (!scenario || !['land','naval'].includes(scenario.mode) || scenario.sides?.length !== 2)
     throw new Error('invalid_scenario');
-  const allowed = new Set(['mode','units','sides','fieldLevel','wallLevel','wallStats','maxRounds','seed']);
+  const allowed = new Set(['mode','units','sides','fieldLevel','wallLevel','wallStats','maxRounds','seed','reinforcements']);
   if (Object.keys(scenario).some((key) => !allowed.has(key))) throw new Error('unmodelled_scenario_field');
-  for (const side of scenario.sides) {
+  const reinforcements = scenario.reinforcements ?? [];
+  if (!Array.isArray(reinforcements) || reinforcements.length > 30
+      || reinforcements.some((entry) => !entry || !Number.isInteger(entry.round) || entry.round < 2 || entry.round > 70
+        || !['attack','defense'].includes(entry.side)
+        || Object.keys(entry).some((key) => !['round','side','army'].includes(key)))) throw new Error('invalid_scenario_reinforcements');
+  for (const side of [...scenario.sides,...reinforcements]) {
     if (!side.army || Object.keys(side.army).length > 40
         || Object.values(side.army).some((n) => !count(n) || n > 100000)) throw new Error('invalid_scenario_counts');
   }
@@ -25,7 +30,8 @@ export function compareBattleReport({ scenario, observed, provenance }) {
   if (!observed || !Number.isSafeInteger(observed.round) || observed.round < 1
       || observed.round > 70 || observed.remaining?.length !== 2) throw new Error('invalid_observed_round');
   const result = simulateCombat({ ...scenario, maxRounds: observed.round });
-  const barbarian = scenario.sides.some((s) => Object.keys(s.army).some((id) =>
+  const arrivals = reinforcements.filter((entry) => entry.round <= observed.round);
+  const barbarian = [...scenario.sides,...arrivals].some((s) => Object.keys(s.army).some((id) =>
     s.army[id] > 0 && scenario.units?.some((unit) => unit.id === id && unit.faction === 'barbarian')));
   const opponentType = barbarian ? 'barbarian' : 'regular';
   if (result.excluded.some((units) => Object.keys(units).length)) throw new Error('unsupported_scenario_units');
@@ -34,7 +40,12 @@ export function compareBattleReport({ scenario, observed, provenance }) {
     mode: scenario.mode, opponentType, modelVersion: COMBAT_MODEL_VERSION, modelRounds: result.rounds.length, provenance };
   const absoluteErrors = [], bySide = [];
   for (const i of [0,1]) {
-    const initial = scenario.sides[i].army;
+    const initial = { ...scenario.sides[i].army };
+    for (const entry of arrivals.filter((r) => r.side === (i === 0 ? 'attack' : 'defense'))) {
+      for (const [id, amount] of Object.entries(entry.army)) {
+        if (amount) initial[id] = (initial[id] ?? 0) + amount;
+      }
+    }
     const seen = observed.remaining[i];
     if (!seen || typeof seen !== 'object' || Array.isArray(seen)) throw new Error('invalid_report_counts');
     const ids = Object.keys(initial);
