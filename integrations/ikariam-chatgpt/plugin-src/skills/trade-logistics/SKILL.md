@@ -9,7 +9,7 @@ Lee logistica y comercio. Recoge inventarios, necesidades, reservas, flota dispo
 
 Usa `calculate` operation=transport. La capacidad base histórica no sustituye la mostrada tras mejoras. El cálculo de oleadas supone una sola clase de barco y retorno constante; no promete un itinerario real si hay barcos ocupados, bloqueos, esperas o efectos temporales.
 
-Cada oleada requiere una intervención nueva: si el usuario estará ausente, no prometas la salida de la segunda oleada durante esa ausencia. No dupliques barcos o materiales entre envíos. Conserva origen, destino, recurso, cantidad, salida, llegada y retorno en una entrada trade o plan. Un envío en marcha es material en tránsito, no stock confirmado del receptor. Comprueba capacidad libre y abastecimiento hasta la llegada.
+Cada oleada requiere una intervención nueva. Descuenta barcos y materiales ya comprometidos y conserva origen, destino, recurso, cantidad, salida, llegada y retorno en una entrada trade o plan. Para una ciudad propia, usa el espacio previsto por SIMULADOR a la llegada. Aplica la regla de [SHIPPER](../operativo-shipper/SKILL.md) de 500 unidades por material al planificar la carga. Mantén en tránsito los envíos pendientes de evidencia de llegada.
 
 Para ofertas compara precio observado, cantidades, oro remanente, distancia y oportunidad de usar los barcos. Revisa las reglas vigentes de la comunidad cuando las condiciones del acuerdo importen. No presentes precios de wiki como cotizaciones actuales.
 
