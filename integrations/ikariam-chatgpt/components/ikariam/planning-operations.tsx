@@ -108,6 +108,37 @@ function PlanDataQuality({ plan, format }: { plan: DisplayPlan; format: (at?: st
   </section>;
 }
 
+function VerifiedTransports({ plan, format }: { plan: DisplayPlan; format: (at?: string | null) => string }) {
+  const transfers = plan.verifiedTransports ?? [];
+  if (!transfers.length) return null;
+  return <section className="panel planning-panel-section" aria-labelledby="verified-transports">
+    <div className="planning-panel-title"><div>
+      <h3 id="verified-transports">Envíos internos comprobados</h3>
+      <p>La carga no se suma al saldo recibido hasta comprobar la entrega.</p>
+    </div></div>
+    <ul className="operation-quality-issues">{transfers.map((item) => {
+      const stage = item.deliveredAt ? 'Entrega comprobada; vuelta pendiente'
+        : item.needsReconciliation ? 'Llegada por conciliar'
+        : item.stage === 'loading' ? 'En carga en la última lectura' : 'En tránsito en la última lectura';
+      const cargo = RESOURCES.flatMap((material) => item.cargo[material]
+        ? [n(item.cargo[material]) + ' ' + RESOURCE[material].label.toLowerCase()] : []).join(' · ');
+      return <li key={item.id}>
+        <strong>{plan.cityNames[item.originId] ?? item.originId} → {plan.cityNames[item.destinationId] ?? item.destinationId}</strong>
+        {' · '}{cargo}{item.ships != null && ' · ' + n(item.ships) + ' mercantes'}
+        <small>{stage} · Lectura {format(item.observedAt)}
+          {item.arrivalAt && !item.deliveredAt && ' · Llegada estimada ' + format(item.arrivalAt)}
+          {item.returnAt && ' · Regreso estimado ' + format(item.returnAt)}</small>
+      </li>;
+    })}</ul>
+  </section>;
+}
+
+function milestoneLabel(item: PlannedMilestone) {
+  return item.phase === 'active' ? 'En obra en la última lectura'
+    : item.phase === 'queued' ? 'En cola en la última lectura'
+    : LABELS[item.status];
+}
+
 function InvestmentPriorities({ plan, hours, format }: {
   plan: InvestmentView; hours: keyof typeof HORIZONS; format: (at: string) => string;
 }) {
@@ -263,6 +294,7 @@ export function PlanningOperations({ accountId, revision, busy, mutate, openCiti
         {' · Previsión hasta el ' + format(horizon.endsAt)}</p>
       <PlanDataQuality key={requestKey} plan={plan} format={format} />
     </section>
+    <VerifiedTransports plan={plan} format={format} />
     <BuildingNormalization plan={plan} format={format} />
     {plan.investmentPlan && <InvestmentPriorities plan={plan.investmentPlan} hours={hours} format={format} />}
     <RecruitPriorities plan={plan} format={format} />
@@ -302,7 +334,7 @@ export function PlanningOperations({ accountId, revision, busy, mutate, openCiti
           <ul>{goals.map((item) => <li key={item.id}>
             <button type="button" aria-pressed={chosen?.id === item.id} onClick={() => select(item.id)}>
               <strong>{item.cityName} · {item.title}</strong>
-              <span>{LABELS[item.status]}{due.has(item.id) ? ' · Fecha objetivo dentro del horizonte' : ''}</span>
+              <span>{milestoneLabel(item)}{due.has(item.id) ? ' · Fecha objetivo dentro del horizonte' : ''}</span>
             </button>
           </li>)}</ul>
         </details>
@@ -313,7 +345,7 @@ export function PlanningOperations({ accountId, revision, busy, mutate, openCiti
           <div><h3>{chosen.cityName} · {chosen.title}</h3><p className="quiet">{chosen.projectTitle}</p></div>
         </div>
         <span className="planning-panel-status" data-variant={chosen.status === 'planned' || chosen.status === 'queued' ? 'active' : undefined}>
-          {LABELS[chosen.status]}
+          {milestoneLabel(chosen)}
         </span>
         <dl className="operation-dates">
           {plan.queueVacancyAt?.[chosen.cityId] && <div><dt>Primer hueco de cola previsto</dt>
@@ -347,3 +379,4 @@ export function PlanningOperations({ accountId, revision, busy, mutate, openCiti
     </div>}
   </div>;
 }
+
