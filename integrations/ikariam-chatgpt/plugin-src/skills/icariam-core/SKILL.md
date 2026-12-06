@@ -27,6 +27,8 @@ Para recoger datos del entorno, construir un estado común, deliberar o coordina
 
 Para mantener el estado paralelo de Atlas, usar [SIMULADOR](../operativo-simulador/SKILL.md) con el corte de ORQUESTRADOR. Cada acceso al juego desde el plugin aporta las observaciones verificables de las vistas visitadas, incluidas las incidentales. Recuperar la previsión previa antes de contrastar y pasar el corte conciliado a la nueva previsión. Incluir bárbaros, Santuario e investigación junto con economía, población, construcciones y movimientos.
 
+Para leer el estado actual del juego, seguir [las fuentes del DOM](../operativo-recoleccion/references/fuentes-dom.md). Compartir el corte que siga vigente y devolver al modelo los campos pertinentes y sus cambios. Los datos archivados se consultan por sus fuentes fechadas.
+
 Las comunicaciones, los acuerdos y las instrucciones diplomáticas pasan por [DIPLOMAT](../operativo-diplomat/SKILL.md). Para operaciones que afecten a un jugador, alianza o isla con compromisos relevantes, consultar el [canal operativo](../operativo-diplomat/references/canal-operativo.md) al planificar y antes de la entrega. Aplicar también en consultas directas a GENERAL, SPY, SHIPPER, INVESTIGATOR, WORLDLORD o MAYOR cuando el objetivo esté afectado.
 
 El [catálogo informativo](../operativo-diplomat-drive/references/catalogo-informativo.md) de DIPLOMAT permite consultar los archivos compartidos y su procedencia por módulo. En Atlas se actualiza en modo informativo.
