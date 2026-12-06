@@ -15,6 +15,8 @@ Para ofertas compara precio observado, cantidades, oro remanente, distancia y op
 
 Prioriza riesgo de quedarse sin vino y envíos que desbloqueen el plan. Prepara mensajes de intercambio cuando se pidan; no los envíes sin instrucción expresa y un medio disponible.
 
+Para planes, contrapartes, comprobantes y balances bilaterales, aplicar el [plan de Comercio](references/plan-comercio.md). Coordinar el presupuesto con SHIPPER y la conciliación con MAYOR y SEGUIMIENTO.
+
 ## Aprendizaje continuo
 
 Aplicar [el ciclo de aprendizaje](../learning-engine/SKILL.md) y el perfil `trade-logistics` de [perfiles](../learning-engine/references/profiles.json). Investigar precios efectivos y comisiones; tiempo de entrega y volumen útil. Medir net_price_error, delivery_eta_error_minutes.
