@@ -15,7 +15,7 @@ Guarda ejército, investigación, flota e informes en entradas con título claro
 
 Estados: proposed para propuestas, pending para compromisos aceptados, in_progress para ejecución confirmada, done para finalización confirmada, cancelled si se cancela. No deduzcas done porque un temporizador ya tendría que haber terminado.
 
-Usa `get_history` para cambios anteriores. Ante conflicto de revisión, lee de nuevo y reconcilia antes de guardar. Confirma solo lo que la herramienta haya persistido; diferencia el registro de una operación en el juego.
+La primera llamada a `get_account` conserva la ficha, ciudades, controles y compromisos activos aunque haya miles de notas. Sigue su `next_cursor` como `cursor` para el diario reciente; las páginas siguientes no repiten la ficha ni el núcleo. Usa `record: {kind, record_id}` para una entrada específica y `get_history` para sus revisiones. Si `coverage.missing` nombra una dependencia, no confundas su ausencia con un dato a cero ni con un registro eliminado. Ante conflicto de revisión, lee de nuevo y reconcilia antes de guardar. Confirma solo lo que la herramienta haya persistido; diferencia el registro de una operación en el juego.
 
 ## Inventario y Excel de la cuenta
 
