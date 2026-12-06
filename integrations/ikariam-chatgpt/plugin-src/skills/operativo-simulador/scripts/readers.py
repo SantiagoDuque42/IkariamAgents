@@ -55,6 +55,7 @@ def _sanctuary(capture, account, city_ids, emit):
         if deity := DEITIES.get(row["nombre"]):
             emit(f"deity:{deity}", "favor_donated", row.get("puntos_donados"), at)
             emit(f"deity:{deity}", "benevolence", row.get("temporizador_benevolencia"), at)
+            emit(f"deity:{deity}", "daily_blessing", row.get("temporizador_bendicion_diaria"), at)
     worship_at = capture.get("venerar_observado_en")
     assigned = set()
     for row in capture.get("asignaciones", []):
@@ -65,19 +66,31 @@ def _sanctuary(capture, account, city_ids, emit):
     if worship_at and capture["estado"] == "verificada":
         for city in sorted(set(city_ids) - assigned):
             emit(f"city:{city_ids[city]}", "worship.deity", "none", worship_at)
-    if detail := capture.get("detalle_ciudad"):
+    details = capture.get("detalles_ciudades")
+    if details is not None:
+        known_ids = {**city_ids, capture["ciudad"]["nombre"]: capture["ciudad"]["id"]}
+        for detail in details:
+            if detail.get("observado_en") and detail["ciudad"] in known_ids:
+                emit(f"city:{known_ids[detail['ciudad']]}", "worship.bonus_pct", detail.get("bendicion_actual_pct"),
+                     detail["observado_en"])
+    elif detail := capture.get("detalle_ciudad"):
         emit(f"city:{capture['ciudad']['id']}", "worship.bonus_pct", detail.get("bendicion_actual_pct"),
              capture.get("detalle_observado_en") or worship_at or at)
 
 
-def _research(capture, account, route, emit):
+def _research(capture, account, route, alternatives, emit):
     at = capture["observado_en"]
     for path, key in (("research_points", "puntos_disponibles"), ("research_per_hour", "puntos_hora"),
                       ("research.scientists", "investigadores")):
         emit(account, path, capture.get(key), at)
+    def normalize(row):
+        pending = [item for item in row.get("datos_pendientes", []) if item not in ("Puntos disponibles", "Puntos por hora")]
+        return {**row, "datos_pendientes": pending}
+
     if route is not None:
-        pending = [item for item in route.get("datos_pendientes", []) if item not in ("Puntos disponibles", "Puntos por hora")]
-        emit(account, "research.route", {**route, "datos_pendientes": pending}, at)
+        emit(account, "research.route", normalize(route), at)
+    if alternatives:
+        emit(account, "research.options", [normalize(row) for row in alternatives], at)
 
 
 def collect(request):
@@ -114,7 +127,7 @@ def collect(request):
     elif kind == "sanctuary":
         _sanctuary(capture, account, request.get("city_ids", {}), emit)
     else:
-        _research(capture, account, request.get("route"), emit)
+        _research(capture, account, request.get("route"), request.get("research_options", []), emit)
     return {"schema_version": "1.0.0", "kind": "observation_batch", "id": request["batch_id"], **scope,
             "created_at": request["created_at"], "producer": "operativo-general" if kind == "general" else "operativo-investigator",
             "data": {"sources": [{"id": "game-panel", "kind": "capture", "ref": request["source_ref"]}],

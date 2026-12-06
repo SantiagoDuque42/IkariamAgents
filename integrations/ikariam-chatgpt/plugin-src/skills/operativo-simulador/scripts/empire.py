@@ -10,16 +10,21 @@ from pathlib import Path
 from statistics import median
 import sys
 
+from calibration import calibrate_expeditions
+from expeditions import forecast as forecast_expedition, reconcile as reconcile_expeditions
+from observations import field_coverage, observation_requests
+from planning import construction_plan, stock_ranges, timed_events
 from readers import collect
 from simulator import _Series, _date, _events, _number, _reject_constant, _scope, _timestamp, project
 
 
-VERSION = "1.1.1"
+VERSION = "1.3.0"
 MATERIALS = ("wood", "wine", "marble", "crystal", "sulfur")
 DEITIES = dict(zip(("pan", "dioniso", "tique", "tea", "hefesto", "pluto"), (*MATERIALS, "gold")))
 TIMER_PATHS = ("benevolence", "daily_blessing", "barbarians.rebuild")
 OBSERVATION_SOURCES = {"capture", "transcription", "registry", "authorized_adapter"}
 CATALOGUE_PATH = Path(__file__).resolve().parents[1] / "references/barbaros.json"
+BUILDING_FIELDS = {"buildings": "level", "building_positions": "position"}
 
 
 def field_key(field):
@@ -50,7 +55,30 @@ def select_fields(rows, until):
     return selected, conflicts
 
 
-def series_paths(entity, account):
+def _building_field(entity, path):
+    domain, _, copy_key = path.partition(".")
+    field = BUILDING_FIELDS.get(domain)
+    if entity.startswith("city:") and field and copy_key and "." not in copy_key:
+        return copy_key, field
+    return None
+
+
+def _building_inventory(fields):
+    inventory = {}
+    for (entity, path), row in sorted(fields.items()):
+        building_field = _building_field(entity, path)
+        if not building_field or type(row["value"]) is not int or row["value"] < 0:
+            continue
+        copy_key, field = building_field
+        city = inventory.setdefault(entity.removeprefix("city:"), {})
+        building = city.setdefault(copy_key, {"field_observed_at": {}, "field_source_ids": {}})
+        building[field] = row["value"]
+        building["field_observed_at"][field] = row["observed_at"]
+        building["field_source_ids"][field] = row["source_id"]
+    return inventory
+
+
+def series_paths(entity, account, extra=()):
     if entity.startswith("city:"):
         yield from ((r, f"stocks.{r}", r, f"net_per_hour.{r}", f"capacity.{r}") for r in MATERIALS)
         yield "population", "population", "citizen", "population_per_hour", "population_capacity"
@@ -61,13 +89,19 @@ def series_paths(entity, account):
         yield "merchant_ships", "merchant_ships_available", "ship", None, "merchant_ships_total"
         yield "freighters", "freighters_available", "ship", None, "freighters_total"
         yield "favor", "favor", "favor", None, "favor_capacity"
+    for row in extra:
+        if row["entity"] == entity:
+            rate = row.get("rate_path")
+            if not rate and row.get("event_driven") is not True:
+                raise ValueError(f"{entity}:{row['suffix']}: specify observed rate or event-driven behavior")
+            yield row["suffix"], row["stock_path"], row["unit"], rate, row.get("capacity_path")
 
 
-def _assemble_series(scope, fields, entities):
+def _assemble_series(fields, paths):
     series = []
     changes = []
-    for entity in sorted(entities):
-        for suffix, path, unit, rate_path, cap_path in series_paths(entity, scope["account_id"]):
+    for entity, inputs in sorted(paths.items()):
+        for suffix, path, unit, rate_path, cap_path in inputs:
             key = f"{entity}:{suffix}"
             stock = fields.get((entity, path))
             if stock is None or stock["value"] is None:
@@ -205,11 +239,9 @@ def _villages(fields, entities, at):
     return {"catalogue_version": catalogue["reference_version"], "islands": villages}
 
 
-def _research_route(fields, account_entity, projected, events, at):
-    route = fields.get((account_entity, "research.route"))
-    if route is None or route["value"] is None:
+def _research_route(task, account_entity, projected, events, at):
+    if task is None:
         return None
-    task = route["value"]
     key = f"{account_entity}:research_points"
     points = projected.get(key)
     if points is None:
@@ -259,31 +291,78 @@ def mirror(request):
     selected, conflicts = select_fields(request["fields"], at)
     fields = {key: value for key, value in selected.items() if key not in conflicts}
     entities = set(request.get("entities", ())) | {entity for entity, _ in selected}
-    series, observed_changes = _assemble_series(scope, fields, entities)
-    stock_keys = {row["key"] for row in series}
-    changes = [e for e in request.get("events", ()) if e["key"] in stock_keys] + observed_changes
+    account_entity = f"account:{scope['account_id']}"
+    extra = request.get("series_definitions", [])
+    paths = {e: list(series_paths(e, scope["account_id"], extra)) for e in entities | {account_entity}}
+    series, observed_changes = _assemble_series(fields, paths)
+    stocks = {row["key"]: row for row in series}
+    stock_keys = stocks.keys()
+    timed, dated_uncertain = _expedition_credits(request.get("expedition_returns", ()), stocks, scope, at)
+    events = [*request.get("events", ()), *timed]
+    estimates = timed_events(request.get("uncertainty", {}).get("events", []))
+    if {r["id"] for r in events} & {r["id"] for r in estimates}:
+        raise ValueError("a stock event cannot be both recorded and estimated")
+    changes = [e for e in events if e["key"] in stock_keys] + observed_changes
     deities, timer_changes = _sanctuary(fields, scope, at, series, changes)
     changes += timer_changes
-    calculation = project({**scope, "snapshot_id": request["snapshot_id"], "as_of": _timestamp(at),
-                           "series": series, "events": changes})
+    baseline = {**scope, "snapshot_id": request["snapshot_id"], "as_of": _timestamp(at), "series": series, "events": changes}
+    next_events = [e for e in estimates if e["key"] in stock_keys]
+    calculation = project({**baseline, "events": changes + next_events})
+    for row in calculation["series"]:
+        if row["key"] in dated_uncertain:
+            row["issues"].append("expedition_return_overlaps_stock_observation")
     projected = {row["key"]: row for row in calculation["series"]}
-    account_entity = f"account:{scope['account_id']}"
     island_entities = {e for e in entities if e.startswith("island:")}
-    return {
+    research_events = [e for e in (*changes, *next_events) if e["key"] == f"{account_entity}:research_points"]
+    research_route = fields.get((account_entity, "research.route"), {}).get("value")
+    research_options = fields.get((account_entity, "research.options"), {}).get("value") or []
+    output = {
         **calculation, "model_version": VERSION,
+        "building_inventory": _building_inventory(fields),
         "barbarians": _villages(fields, island_entities, at),
         "sanctuary": deities,
         "timers": {f"{entity}:{path}": _timer_projection(row, at) for (entity, path), row in fields.items()
                    if path.endswith(".timer")},
         "protected_coverage": _protection(fields, projected),
-        "research_route": _research_route(fields, account_entity, projected,
-                                          [e for e in changes if e["key"] == f"{account_entity}:research_points"], at),
-        "unanchored_event_ids": [e["id"] for e in request.get("events", ()) if e["key"] not in stock_keys],
+        "research_route": _research_route(research_route, account_entity, projected, research_events, at),
+        "research_options": [_research_route(route, account_entity, projected, research_events, at) for route in research_options],
+        "unanchored_event_ids": [e["id"] for e in (*events, *estimates) if e["key"] not in stock_keys],
+        "expedition_returns_needing_fresh_stock": sorted({e for ids in dated_uncertain.values() for e in ids}),
         "conflicting_fields": [list(key) for key in sorted(conflicts)],
-        "missing_series": sorted(f"{e}:{key}" for e in entities | {account_entity}
-                                 for key, *_ in series_paths(e, scope["account_id"])
+        "missing_series": sorted(f"{e}:{key}" for e, entries in paths.items() for key, *_ in entries
                                  if f"{e}:{key}" not in stock_keys),
     }
+    if "uncertainty" in request:
+        output["stock_ranges"] = stock_ranges(baseline, request["uncertainty"], next_events, projected)
+    if extra:
+        output["series_definitions"] = extra
+    if request.get("field_coverage") is not None:
+        coverage = request["field_coverage"]
+        model_fields = {(e, path) for e, entries in paths.items() for _, stock, _, rate, cap in entries
+                        for path in (stock, rate, cap) if path is not None}
+        output["field_coverage"] = field_coverage(fields, model_fields, at, coverage["max_age_minutes"])
+    return output
+
+
+def _expedition_credits(events, stocks, scope, at):
+    usable, uncertain = [], defaultdict(set)
+    for event in events:
+        if event["scope"] != scope:
+            raise ValueError("expedition return account or world does not match")
+        first = _date(event["earliest_at"], "return.earliest_at")
+        last = _date(event["at"], "return.at")
+        observed = _date(event["observed_at"], "return.observed_at")
+        if not first <= last <= observed:
+            raise ValueError("invalid expedition return timestamp")
+        if observed > at:
+            continue
+        stock = stocks.get(event["key"])
+        if stock is not None and first <= _date(stock["observed_at"], "stock.observed_at") < last:
+            uncertain[event["key"]].add(event["id"])
+            stock["net_per_hour"] = None
+            continue
+        usable.append(event)
+    return usable, uncertain
 
 
 def _protection(fields, projected):
@@ -301,7 +380,15 @@ def _protection(fields, projected):
 
 def _compare_reading(row, prediction, tolerances):
     entity, path = field_key(row)
-    for suffix, stock_path, unit, rate_path, cap_path in series_paths(entity, prediction["account_id"]):
+    building_field = _building_field(entity, path)
+    if building_field and type(row["value"]) is int and row["value"] >= 0:
+        copy_key, field = building_field
+        inventory = prediction.get("building_inventory", {}).get(entity.removeprefix("city:"), {})
+        expected = inventory.get(copy_key, {}).get(field)
+        return {**_compare_value(row["value"], expected), "baseline": "last_observation"}
+    for suffix, stock_path, unit, rate_path, cap_path in series_paths(
+        entity, prediction["account_id"], prediction.get("series_definitions", [])
+    ):
         fields = {stock_path: "stock", rate_path: "net_per_hour"}
         if suffix in MATERIALS:
             fields[cap_path] = "maximum"
@@ -449,7 +536,11 @@ def calibrate(request):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    operations = {"collect": collect, "mirror": mirror, "feedback": feedback, "calibrate": calibrate}
+    operations = {"collect": collect, "mirror": mirror, "feedback": feedback, "calibrate": calibrate,
+                  "construction-plan": lambda value: construction_plan(value, mirror),
+                  "observation-requests": lambda value: observation_requests(value, select_fields),
+                  "expedition-forecast": forecast_expedition, "expedition-reconcile": reconcile_expeditions,
+                  "expedition-calibrate": calibrate_expeditions}
     parser.add_argument("operation", choices=operations)
     parser.add_argument("input", help="JSON request path or - for stdin")
     args = parser.parse_args(argv)
