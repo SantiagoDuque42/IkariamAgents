@@ -29,6 +29,8 @@ Para mantener el estado paralelo de Atlas, usar [SIMULADOR](../operativo-simulad
 
 Las comunicaciones, los acuerdos y las instrucciones diplomáticas pasan por [DIPLOMAT](../operativo-diplomat/SKILL.md). Para operaciones que afecten a un jugador, alianza o isla con compromisos relevantes, consultar el [canal operativo](../operativo-diplomat/references/canal-operativo.md) al planificar y antes de la entrega. Aplicar también en consultas directas a GENERAL, SPY, SHIPPER, INVESTIGATOR, WORLDLORD o MAYOR cuando el objetivo esté afectado.
 
+El [catálogo informativo](../operativo-diplomat-drive/references/catalogo-informativo.md) de DIPLOMAT permite consultar los archivos compartidos y su procedencia por módulo. En Atlas se actualiza en modo informativo.
+
 ## Operar y dar continuidad
 
 Para abrir un turno operativo, planificar por separado, llevar el diario o coordinar Atlas, usa `operaciones-imperio`. Su referencia Memoria del proyecto recoge las decisiones, ideas y fuentes de los chats revisados. Para el Excel de una cuenta, abre `get_account` y localiza la nota `inventario-excel`.
