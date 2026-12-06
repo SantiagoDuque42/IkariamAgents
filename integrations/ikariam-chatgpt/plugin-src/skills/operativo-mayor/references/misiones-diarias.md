@@ -30,6 +30,6 @@ const lectura = await leerMisionesDiarias(tab, {
 ## Conservar la observación
 
 - Guardar la última lectura `verificada` en `daily_tasks.latest_observation` de `ops-module-mayor-v1`. Usar la última revisión de `get_account` y conservar las demás secciones al actualizar con `save_entry`.
-- Preservar cuenta, mundo, ciudad de lectura, hora de observación, contador, Favor y tiempo restante. La ciudad identifica el punto de acceso al panel. En la comprobación de Atlas del 27/11/2026, dos ciudades mostraron las mismas tareas, el mismo progreso y el mismo Favor.
+- Preservar cuenta, mundo, ciudad de lectura, hora de observación, contador, Favor y tiempo restante. La ciudad identifica el punto de acceso al panel. En Atlas, Premium y KNO3 mostraron las mismas ocho tareas, el mismo progreso y el mismo Favor el 27/11/2026.
 - Una lectura parcial aporta evidencia de consulta. Mantener como referencia el último corte completo, indicar qué falta y conservar los datos visibles. Usar una captura del panel si la sesión no está disponible. Una captura del icono acredita la entrada al panel.
 - Usar el tiempo restante tal como figura en el juego. Los reinicios se interpretan con el reloj y la evidencia del mundo correspondiente.
