@@ -8,7 +8,7 @@ En turnos de mañana, tarde y noche, manuales o programados, recuperar las regla
 4. Tras cada orden, conciliar el recibo, actualizar el corte y volver a comparar. Si el resultado queda incierto, comprobarlo antes de intentar una orden equivalente y continuar con opciones independientes. Anotar por qué salió primero esa opción y qué condición permitiría recuperar las aplazadas.
 5. Revisar los planes activos de **Rapiña** y **Proyecciones culturales** al cierre, incluso si ninguna otra orden resulta elegible. Si una ventana activa aconseja actuar antes, registrar el resultado y verificarlo al cierre. Enviar los estados a SIMULADOR antes de programar y respetar las pausas vigentes de cada plan.
 
-En el diario del piloto, anotar por vista el modo, bytes devueltos al modelo, llamadas y respaldos, y la coincidencia de campos críticos con el lector vigente. Contar las salidas de ambos lectores si llegaron al modelo. Informar tokens del turno solo si hay una atribución verificable a esa ejecución.
+En el diario anotar por vista bytes devueltos al modelo, llamadas, campos pendientes y respaldos. Al comparar dos lectores, registrar la coincidencia de los campos críticos y contar ambas salidas si llegaron al modelo. Informar tokens del turno solo si hay una atribución verificable a esa ejecución.
 
 ## Ponderación y ejecución
 

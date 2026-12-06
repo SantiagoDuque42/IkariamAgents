@@ -173,8 +173,13 @@ async function leerTalleres(tab, { cuenta, mundo, servidor, ciudades = [] }) {
       }
     }
     if (!(await coincideCuenta())) return { ...resultado, ciudades: [], estado: "cuenta_sin_verificar" };
-    const reloj = await tab.playwright.evaluate(() => [...document.querySelectorAll("#container a")]
-      .map(a => a.innerText.trim()).find(t => /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u.test(t)) ?? null);
+    const reloj = await tab.playwright.evaluate(() => {
+      const formato = /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u;
+      const esReloj = el => el?.getClientRects().length && formato.test(el.innerText.trim());
+      const principal = document.querySelector("#servertime");
+      const elemento = esReloj(principal) ? principal : [...document.querySelectorAll("#container a")].find(esReloj);
+      return elemento?.innerText.trim() ?? null;
+    });
     return { ...resultado, observado_en: fechaJuego(reloj), estado: resultado.errores.length ? "parcial" : "leido" };
   } catch (error) {
     resultado.errores.push({ motivo: error.message });

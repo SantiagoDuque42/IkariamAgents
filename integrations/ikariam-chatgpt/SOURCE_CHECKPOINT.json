@@ -1,9 +1,9 @@
 {
   "captured_at": "2026-12-06",
   "site_source_commit": "a15eefd73ba0fcea8bfa52374ae2185d7b73a172",
-  "plugin_version": "1.47.0",
-  "plugin_release": "pluginrel_6b14b18c11348191a167efc52eddeca7",
-  "base_repository_commit": "9ab1727218547ca2e906bc7f2ca010badcdeeb6e",
+  "plugin_version": "1.48.0",
+  "plugin_release": "pluginrel_6b14cbe81dc881918a0113b01adb4056",
+  "base_repository_commit": "0287c6a38857817ff300910d581d426417f706a3",
   "public_fixtures": "Synthetic map, trade and test records. The account, live ledgers, stored captures and private links are omitted.",
   "learning_policy_version": "1.0.0",
   "combat_model_version": "1.2.0",

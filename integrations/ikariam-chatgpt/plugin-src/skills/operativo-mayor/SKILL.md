@@ -22,7 +22,7 @@ MAYOR posee la extracción de datos propios. La planificación de edificios y pr
 
 ## Inventario en pantalla de ciudades propias
 
-Cuando se abra una ciudad propia, agrupar sus recursos, cola, parcelas y el contador de flota en el mismo corte. Para Marmoria usar [el piloto de lectura compacta](references/lectura-compacta.md) y conservar [la lectura de inventario por accesibilidad](references/inventario-ciudad.md) como fuente vigente durante la comparación. Reutilizar la misma vista y sus datos verificados durante el turno. Abrir el Depósito con una hora propia cuando haya cambiado el almacenamiento o la capacidad o protección condicionen una decisión.
+Cuando se abra una ciudad propia, usar [la lectura compacta](references/lectura-compacta.md) para agrupar recursos, cola visible, parcelas y el contador de flota. Reutilizar la misma vista y sus datos verificados durante el turno. Usar [el respaldo de inventario](references/inventario-ciudad.md) ante una carencia crítica. Abrir el Depósito con una hora propia cuando haya cambiado el almacenamiento o la capacidad o protección condicionen una decisión.
 
 Entregar el lote digerido a ORQUESTRADOR para SIMULADOR y ESTADO. Conservar posiciones y cobertura en `ops-mayor-city-inventory-<id>` para que los turnos posteriores reconozcan las mismas copias. Mantener el nivel actual separado del objetivo de la cola.
 

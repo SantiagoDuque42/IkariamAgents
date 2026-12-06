@@ -104,8 +104,10 @@ async function leerTecnologia(tab, tecnologia) {
 async function leerSaldos(tab) {
   return tab.playwright.locator(CONSEJERO).evaluate(panel => {
     const texto = selector => panel.querySelector(selector)?.innerText.trim() ?? null;
-    const reloj = [...document.querySelectorAll("#container a")]
-      .map(a => a.innerText.trim()).find(v => /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u.test(v));
+    const formatoReloj = /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u;
+    const esReloj = el => el?.getClientRects().length && formatoReloj.test(el.innerText.trim());
+    const principal = document.querySelector("#servertime");
+    const reloj = (esReloj(principal) ? principal : [...document.querySelectorAll("#container a")].find(esReloj))?.innerText.trim();
     return {
       reloj: reloj ?? null,
       puntos: texto("#js_researchAdvisorPoints"),

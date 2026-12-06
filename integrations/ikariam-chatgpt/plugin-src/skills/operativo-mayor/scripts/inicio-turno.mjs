@@ -18,14 +18,14 @@ export async function leerInicioTurno(tab, { ficha, cityNews = {}, logArchivado 
 }
 
 export async function leerInicioTurnoConCorte(tab, {
-  ciudad, anterior, modo, knownBuildings, knownPositions, ...opciones
+  ciudad, anterior, modo, knownBuildings, knownPositions, requerirInventario, ...opciones
 }) {
   const { ficha } = opciones;
   let compacta = null;
   if (ciudad) {
     try {
       const { leerCiudadCompacta } = await import('./lectura-compacta.mjs');
-      compacta = await leerCiudadCompacta(tab, { ficha, ciudad, anterior, modo, knownBuildings, knownPositions });
+      compacta = await leerCiudadCompacta(tab, { ficha, ciudad, anterior, modo, knownBuildings, knownPositions, requerirInventario });
     } catch {
       compacta = { estado: 'lector_no_disponible', corte: null,
         diagnostico: { etapa: 'inicio_turno', motivo: 'error_lector_compacto' } };

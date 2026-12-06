@@ -1,11 +1,11 @@
 {
-  "service_release": "1.47.0",
-  "skill_release_target": "1.47.0",
+  "service_release": "1.48.0",
+  "skill_release_target": "1.48.0",
   "knowledge_version": "1.0.0",
-  "shared_digest": "397908c696c13986086b76633285379ab6aa832a5fddd25115930b8f83f085c5",
+  "shared_digest": "9ce5c35360bd4134d54c9a1ed4156ca17a829c505aeaa4e32778c6062cd6bf68",
   "shared_sha256": {
     "skills/account-ledger/SKILL.md": "6037b024aa97988edd31e3448e41148fcde8546b546fd0b895ce884766393a6f",
-    "skills/operativo-orquestador/references/cierre-turno.md": "0aa180f98729dd3c1bee0bbf61fe62e40007f73d67403e5a2c9b611e00d28b0e",
+    "skills/operativo-orquestador/references/cierre-turno.md": "86f40879cc303d287cd0b645974c21cc66f561a3fa119b681056d9d6f570b720",
     "skills/operativo-orquestador/references/persistencia.md": "244af90b635f790e6f37bfdd820da1420bc9b624120b1dad43d610e36201643c",
     "skills/operativo-orquestador/scripts/check-turn-continuity.d.mts": "54d69338027b4cd30abb9a7c4ef54667d77d919b5b94047ea7b0c7996102eb7c",
     "skills/operativo-orquestador/scripts/check-turn-continuity.mjs": "e6d99fbc8548fa1fb47d7155d90c338cac9df8ad65d07105a8af4191f7765967",

@@ -1,6 +1,6 @@
-# Ikariam para ChatGPT · 1.47.0
+# Ikariam para ChatGPT · 1.48.0
 
-Código del cuartel de mando y módulos del plugin 1.47.0. Todos los módulos incorporan investigación, evidencia, validación y medición; ver [arquitectura de aprendizaje](../../docs/LEARNING.md).
+Código del cuartel de mando y módulos del plugin 1.48.0. Todos los módulos incorporan investigación, evidencia, validación y medición; ver [arquitectura de aprendizaje](../../docs/LEARNING.md).
 
 - `app/`, `components/ikariam/`: interfaz, mapa, ciudades, otros jugadores y planificador.
 - `lib/icariam/`: registro de cuenta, motor de cálculo y simulador terrestre y naval.

@@ -218,9 +218,11 @@ async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, ciudadesDet
       const raiz = document.querySelector(panel);
       const texto = e => e?.innerText.replace(/\s+/gu, " ").trim() || null;
       const visible = e => Boolean(e?.getClientRects().length) && getComputedStyle(e).visibility !== "hidden";
+      const formatoReloj = /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u;
+      const esReloj = el => visible(el) && formatoReloj.test(texto(el));
+      const principal = document.querySelector("#servertime");
       return {
-        reloj: [...document.querySelectorAll("#container a")].filter(visible).map(texto)
-          .find(s => /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u.test(s ?? "")) ?? null,
+        reloj: texto(esReloj(principal) ? principal : [...document.querySelectorAll("#container a")].find(esReloj)),
         favor: texto(raiz.querySelector(".favour")),
         dioses: [...raiz.querySelectorAll(".godDescription")].filter(visible).map(fila => {
           const donar = fila.querySelector('input[value="Donar"]');
@@ -228,7 +230,8 @@ async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, ciudadesDet
           return {
             nombre: texto(fila.querySelector("b")),
             benevolencia_original: texto(fila.querySelector(".gracePeriodDiv")),
-            texto_tarjeta: fila.innerText.trim(),
+            bendicion_diaria_original: fila.innerText.split("\n").map(linea => linea.trim())
+              .find(linea => /^Bendición (?:diaria|temporal):\s*\d/iu.test(linea)) ?? null,
             progreso_original: visible(progreso) ? texto(progreso) : null,
             vellocinos: [...fila.querySelectorAll(".gracePeriodExtension [title]")].filter(visible).map(e => e.title),
             donar_disponible: visible(donar) && !donar.disabled && donar.getAttribute("aria-disabled") !== "true"
@@ -238,8 +241,7 @@ async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, ciudadesDet
     }, PANEL);
     const favorDisponible = entero(resumen.favor?.replace(/^Favor:\s*/iu, ""));
     const dioses = resumen.dioses.map(dios => {
-      const diaria = dios.texto_tarjeta.split("\n").map(linea => linea.trim())
-        .find(linea => /^Bendición (?:diaria|temporal):\s*\d/iu.test(linea));
+      const diaria = dios.bendicion_diaria_original;
       return {...dios, ...leerProgreso(dios), temporizador_benevolencia: temporizadorBenevolencia(dios.benevolencia_original),
         temporizador_bendicion_diaria: diaria ? temporizadorBenevolencia(diaria.replace(/^Bendición (?:diaria|temporal):\s*/iu, "")) : null};
     });
@@ -266,10 +268,13 @@ async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, ciudadesDet
           control: campo.parentElement.id
         }];
       });
+      const formatoReloj = /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u;
+      const esReloj = el => el?.getClientRects().length && formatoReloj.test(el.innerText.trim());
+      const principal = document.querySelector("#servertime");
+      const reloj = esReloj(principal) ? principal : [...document.querySelectorAll("#container a")].find(esReloj);
       return {
         asignaciones,
-        reloj: [...document.querySelectorAll("#container a")].map(e => e.innerText.trim())
-          .find(s => /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u.test(s)) ?? null,
+        reloj: reloj?.innerText.trim() ?? null,
         favor: raiz.querySelector(".favour")?.innerText.trim() ?? null,
         camposEncontrados: camposCiudad.length > 0 && camposCiudad.length === raiz.querySelectorAll("select.js_godSelect").length
       };
@@ -291,10 +296,13 @@ async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, ciudadesDet
         await detalle.waitFor({ ...ESPERA, state: "visible" });
         const datos = await tab.playwright.evaluate(({ panel, control }) => {
           const fila = document.querySelector(panel)?.querySelector("#" + control)?.closest("li");
+          const formatoReloj = /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u;
+          const esReloj = el => el?.getClientRects().length && formatoReloj.test(el.innerText.trim());
+          const principal = document.querySelector("#servertime");
+          const reloj = esReloj(principal) ? principal : [...document.querySelectorAll("#container a")].find(esReloj);
           return {
             texto: fila?.querySelector(".js_toggleBigContent")?.innerText.replace(/\s+/gu, " ").trim() ?? "",
-            reloj: [...document.querySelectorAll("#container a")].map(e => e.innerText.trim())
-              .find(s => /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u.test(s)) ?? null,
+            reloj: reloj?.innerText.trim() ?? null,
           };
         }, { panel: PANEL, control: destino.control });
         const observadoEn = fechaDelJuego(datos.reloj);

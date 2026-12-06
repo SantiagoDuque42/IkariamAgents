@@ -153,7 +153,7 @@ test('el adaptador Work lee encabezados con iconos y tablas en ambas orientacion
   };
   const vista = crearVistaInventarioMilitar({
     async url() { return cuenta.servidor; },
-    playwright: { async evaluate() { return { jugador: cuenta.jugador, ciudades }; } },
+    playwright: { async evaluate() { return { servidor: new URL(cuenta.servidor).origin, jugador: cuenta.jugador, ciudades }; } },
   }, {
     masConsejeroMilitar: () => localizador({ async click() { pasos.push('+ militar'); } }),
     panelDeInventario: () => localizador(),

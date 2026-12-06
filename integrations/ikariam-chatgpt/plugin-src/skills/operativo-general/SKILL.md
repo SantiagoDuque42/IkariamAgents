@@ -22,7 +22,7 @@ No identificar una ciudad como bárbara o como enemiga a partir de su nombre. Co
 
 Usar [inventario-militar.mjs](scripts/inventario-militar.mjs) para recoger tropas y barcos de guerra de la cuenta en un solo recorrido. Pulsar el **+** situado justo abajo a la derecha del consejero militar. En la vista general, leer las guarniciones por ciudad y la sección naval si está visible. Asociar cada cantidad al ID de la ciudad y a la unidad del catálogo.
 
-Guardar el [corte militar fechado](references/inventario-militar.md) con su cobertura. Si el panel muestra despliegues fuera de las ciudades propias o en tránsito, conservar su ubicación y referencia por separado. El inventario de cada ciudad recoge las unidades presentes. Consultarlo antes de preparar traslados o saqueos y descontar las reservas vigentes del turno.
+Guardar el [corte militar fechado](references/inventario-militar.md) con su cobertura. Usar `resumirInventarioMilitar` para entregar los cambios a ORQUESTRADOR y conservar el corte completo para ESTADO. Si el panel muestra despliegues fuera de las ciudades propias o en tránsito, conservar su ubicación y referencia. Calcular las unidades libres a partir de las presentes y las reservas verificadas del turno.
 
 ## Reclutamiento terrestre
 
