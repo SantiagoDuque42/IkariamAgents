@@ -137,8 +137,11 @@ async function leerMisionesDiarias(tab, { cuenta, mundo, servidor, ciudadesPropi
       };
       const titular = ventana.querySelector("#tasksSolvedHeader");
       const contenedor = titular?.closest(".contentBox01h");
-      const reloj = [...document.querySelectorAll("#container a")].filter(visible)
-        .map(texto).find(s => /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} [A-Z]{2,6}$/u.test(s)) ?? null;
+      const formatoReloj = /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} [A-Z]{2,6}$/u;
+      const esReloj = el => visible(el) && formatoReloj.test(texto(el));
+      const principal = document.querySelector("#servertime");
+      const fuenteReloj = esReloj(principal) ? principal : [...document.querySelectorAll("#container a")].find(esReloj);
+      const reloj = fuenteReloj ? texto(fuenteReloj) : null;
       const contador = texto(titular);
       const cantidades = contador.match(/:\s*(\d+)\s*\/\s*(\d+)$/u);
       let grupo = null;

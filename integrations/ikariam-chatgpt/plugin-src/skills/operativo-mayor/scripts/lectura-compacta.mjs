@@ -143,7 +143,7 @@ function prepararCorte({ ficha, ciudad, inventario, flota, cola, anterior, fuent
 }
 
 export async function leerCiudadCompacta(tab, {
-  ficha, ciudad, anterior, modo = 'sombra', capturarAX,
+  ficha, ciudad, anterior, modo = 'compacta', capturarAX,
   knownBuildings = {}, knownPositions = {}, requerirInventario = false,
 }) {
   if (!['sombra', 'compacta', 'ax'].includes(modo)) throw TypeError('Modo de lectura desconocido.');
@@ -202,7 +202,7 @@ export async function leerCiudadCompacta(tab, {
     // A duplicated or ambiguous position can be read with the existing AX reader.
   }
   const incompleto = !inventarioDOM || materiales.some(key => !Object.hasOwn(candidato.stocks, key))
-    || !candidato.flota || candidato.cola === null || (requerirInventario && !inventarioDOM.complete);
+    || !candidato.flota || (requerirInventario && !inventarioDOM.complete);
   const ax = modo === 'sombra' ? parAX : (modo === 'ax' || incompleto ? await obtenerAX() : null);
   const usarDOM = inventarioDOM && (modo === 'sombra' || !ax);
   const fuentes = usarDOM

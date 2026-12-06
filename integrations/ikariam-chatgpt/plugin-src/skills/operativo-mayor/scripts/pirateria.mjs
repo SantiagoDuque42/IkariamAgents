@@ -44,8 +44,10 @@ function inspeccionarFortaleza({ origen, cuenta }) {
   const tablero = fortaleza.querySelector("#pirateCaptureBox");
   const filas = [...(tablero?.querySelectorAll("table.table01 tbody tr") ?? [])].filter(fila => visible(fila) && fila.cells.length >= 5);
   const canje = fortaleza.querySelector("#tabCrew");
-  const reloj = [...document.querySelectorAll("#container a")].map(texto)
-    .find(t => t && /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u.test(t)) ?? null;
+  const formatoReloj = /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u;
+  const esReloj = el => visible(el) && formatoReloj.test(texto(el));
+  const principal = document.querySelector("#servertime");
+  const reloj = texto(esReloj(principal) ? principal : [...document.querySelectorAll("#container a")].find(esReloj));
 
   return {
     ...vista,
