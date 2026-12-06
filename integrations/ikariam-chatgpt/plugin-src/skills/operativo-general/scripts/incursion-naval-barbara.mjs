@@ -3,6 +3,9 @@ import { crearVistaTrasladoMilitar } from './traslado-militar.mjs';
 const TIPO = 'attack_barbarian_fleet';
 const FLOTAS = /^(?:flota(?: de (?:los )?b[aá]rbaros| b[aá]rbara)|barbarian fleet)(?:$|[\s:([–—-])/iu;
 const MUNDO = /^(?:ver|mostrar) (?:el )?mundo(?:\s*\([^)]*\))?$/iu;
+const FLOTA_NATIVA = '.oceanTile.barbarianFleet > a';
+const FICHA_NATIVA = '#barbarianFleet';
+const ICONOS_VERIFICADOS = { s221: 'barbarian_deckwrecker', s222: 'barbarian_sail_shredder', s227: 'barbarian_terror_of_the_deep' };
 const ESPERA_MS = 12_000;
 const PESTANAS_EN_USO = new WeakSet();
 const texto = valor => String(valor ?? '').replace(/\s+/g, ' ').trim();
@@ -125,14 +128,19 @@ async function comprobarFormulario(vista, corte, catalogo) {
   return formulario;
 }
 
-export async function abrirFormularioIncursionNaval(vista, corte, catalogo) {
+export async function abrirFormularioIncursionNaval(vista, corte, catalogo, { destinoBotin = corte?.origenId } = {}) {
   return conPestana(vista, async () => {
     if (corte?.estado !== 'objetivo_observado') throw new Error('Falta la observación de la flota bárbara');
     await comprobarCuenta(vista, corte.cuenta, corte.origenId);
     const objetivo = confirmarFicha(await vista.leerObjetivo(), corte.objetivo);
     if (objetivo.targetId !== corte.objetivo.targetId) throw new Error('La ficha abierta cambió de objetivo');
-    await vista.abrirFormularioAtaque();
-    return comprobarFormulario(vista, corte, catalogo);
+    const receptor = identificadorCiudad(destinoBotin);
+    await vista.abrirFormularioAtaque(receptor);
+    const formulario = await comprobarFormulario(vista, corte, catalogo);
+    if (formulario.destinoBotinId && String(formulario.destinoBotinId) !== receptor) {
+      throw new Error('Cambió la colonia receptora del botín');
+    }
+    return formulario;
   });
 }
 
@@ -157,6 +165,7 @@ export async function prepararIncursionNaval(vista, corte, { catalogo, unidades,
     if (!Object.keys(formacion).length) throw new Error('Indica la formación naval seleccionada por GENERAL');
     const inicial = await comprobarFormulario(vista, corte, catalogo);
     if (inicial.campos.some(campo => campo.cantidad !== 0)) throw new Error('El formulario ya contiene barcos');
+    const destinoBotinId = inicial.destinoBotinId == null ? null : identificadorCiudad(inicial.destinoBotinId);
     comprobarFormacion(inicial, formacion, reservadas, false);
     const tocados = new Map();
     try {
@@ -166,7 +175,10 @@ export async function prepararIncursionNaval(vista, corte, { catalogo, unidades,
       }
       const cargado = await comprobarFormulario(vista, corte, catalogo);
       comprobarFormacion(cargado, formacion, reservadas, true);
-      return { estado: 'borrador', corte, unidades: formacion, viaje: texto(cargado.viaje) || null };
+      if (destinoBotinId && String(cargado.destinoBotinId) !== destinoBotinId) {
+        throw new Error('Cambió la colonia receptora del botín');
+      }
+      return { estado: 'borrador', corte, unidades: formacion, destinoBotinId, viaje: texto(cargado.viaje) || null };
     } catch (error) {
       try {
         const actual = await comprobarFormulario(vista, corte, catalogo);
@@ -181,12 +193,23 @@ export async function prepararIncursionNaval(vista, corte, { catalogo, unidades,
   });
 }
 
+function unidadesCoinciden(serializadas, esperadas) {
+  if (typeof serializadas !== 'string') return false;
+  try {
+    return mismasUnidades(JSON.parse(serializadas), esperadas);
+  } catch {
+    return false;
+  }
+}
+
 function comprobarOrden(borrador, orden) {
   const { cuenta, origenId, objetivo } = borrador.corte;
   const efecto = orden?.order_effect;
   if (orden?.action_type !== TIPO || orden.account_id !== cuenta.id || orden.world !== cuenta.mundo
       || String(orden.city_id) !== origenId || efecto?.target_id !== objetivo.targetId
-      || efecto?.parameters?.units !== JSON.stringify(borrador.unidades)
+      || !unidadesCoinciden(efecto?.parameters?.units, borrador.unidades)
+      || ((borrador.destinoBotinId || efecto?.parameters?.loot_destination)
+        && texto(efecto?.parameters?.loot_destination) !== borrador.destinoBotinId)
       || !orden.decision_id || !orden.id || !orden.idempotency_key) {
     throw new Error('La orden aprobada debe coincidir con la cuenta, la flota bárbara y el lote del borrador');
   }
@@ -238,6 +261,9 @@ export async function confirmarIncursionNaval(vista, borrador, {
       const formulario = await comprobarFormulario(vista, corte, catalogo);
       comprobarFormacion(formulario, unidades, reservadas, true);
       if (formulario.confirmacionDisponible !== true) throw new Error('El control de ataque ya no está habilitado');
+      if (borrador.destinoBotinId && String(formulario.destinoBotinId) !== borrador.destinoBotinId) {
+        throw new Error('Cambió la colonia receptora del botín');
+      }
       if (objetivo.expiraEn && Date.parse(objetivo.expiraEn) <= ahora().getTime()) {
         throw new Error('La ventana observada de la flota bárbara ha caducado');
       }
@@ -268,7 +294,38 @@ function controlPorEtiqueta(raiz, etiqueta) {
     .or(raiz.getByRole('button', { name: etiqueta }));
 }
 
+function coordenadasDeCasilla(casilla, referencias) {
+  const objetivo = casilla.match(/^tile_(\d+)_(\d+)$/);
+  if (!objetivo) return null;
+  const posibles = referencias.flatMap(([id, titulo]) => {
+    const local = id.match(/^tile_(\d+)_(\d+)$/);
+    const mundo = titulo.match(/\[(\d{1,3}):(\d{1,3})\]/);
+    if (!local || !mundo) return [];
+    return [`${Number(mundo[1]) + Number(objetivo[1]) - Number(local[1])}:${Number(mundo[2]) + Number(objetivo[2]) - Number(local[2])}`];
+  });
+  return posibles.length >= 2 && new Set(posibles).size === 1 ? coordenadas(posibles[0]) : null;
+}
+
+async function leerMarcadoresNativos(mapa) {
+  const mar = mapa.locator(FLOTA_NATIVA).filter({ visible: true });
+  const datos = await mar.evaluateAll(nodos => nodos.map((nodo, indice) => {
+    const casilla = nodo.parentElement;
+    return { indice, idCasilla: casilla.id,
+      referencias: [...casilla.parentElement.children].filter(vecina => vecina.title)
+        .map(vecina => [vecina.id, vecina.title]) };
+  }));
+  return datos.map(({ indice, idCasilla, referencias }) => ({
+    nombre: 'Flota de los bárbaros',
+    coordenadas: coordenadasDeCasilla(idCasilla, referencias),
+    idCasilla,
+    nativo: true,
+    control: mar.nth(indice),
+  }));
+}
+
 async function leerMarcadoresVisibles(mapa) {
+  const nativos = await leerMarcadoresNativos(mapa);
+  if (nativos.length) return nativos;
   const titulos = mapa.locator('[title^="flota " i], [aria-label^="flota " i], img[alt^="flota " i], [title^="barbarian fleet" i]');
   const localizadores = controlPorEtiqueta(mapa, FLOTAS)
     .or(mapa.getByRole('img', { name: FLOTAS })).or(titulos).filter({ visible: true });
@@ -290,15 +347,48 @@ async function leerMarcadoresVisibles(mapa) {
   return datos.map(({ indice, ...marcador }) => ({ ...marcador, control: localizadores.nth(indice) }));
 }
 
-export function crearVistaIncursionNaval(tab, controles) {
+async function leerFichaNativa(panel, marcador) {
+  const datos = await panel.evaluate(nodo => {
+    const encabezados = [...nodo.querySelectorAll('h3')];
+    const titulo = encabezados.find(h => /^flota de los b[aá]rbaros$/iu.test(h.innerText.trim()));
+    const militares = encabezados.find(h => /^barcos de guerra de la flota de los b[aá]rbaros$/iu.test(h.innerText.trim()));
+    let tabla = militares?.nextElementSibling;
+    if (!tabla?.matches('table')) tabla = militares?.parentElement?.querySelector('table');
+    const cabecera = tabla?.rows[0];
+    const cantidades = tabla?.rows[1];
+    const escuadras = [...(cabecera?.cells ?? [])].map((celda, indice) => ({
+      icono: [...(celda.querySelector('.fleet')?.classList ?? [])].find(c => /^s\d+$/.test(c)),
+      cantidad: Number(cantidades?.cells[indice]?.innerText.replace(/[.\s]/g, '')),
+    }));
+    const nivel = nodo.innerText.match(/Nivel:\s*(\d+)/iu)?.[1];
+    return { nombre: titulo?.innerText.trim(), nivel: nivel == null ? null : Number(nivel),
+      tiempoRestante: nodo.innerText.match(/Tiempo disponible[^:\n]*:\s*([^\n]+)/iu)?.[1]?.trim(),
+      escuadras };
+  });
+  const defensores = Object.fromEntries(datos.escuadras.filter(e => ICONOS_VERIFICADOS[e.icono] && cantidadValida(e.cantidad))
+    .map(e => [ICONOS_VERIFICADOS[e.icono], e.cantidad]));
+  const defensoresSinIdentificar = datos.escuadras.filter(e => !ICONOS_VERIFICADOS[e.icono] || !cantidadValida(e.cantidad));
+  return { tipo: TIPO, coordenadas: marcador?.coordenadas, ...datos, defensores, defensoresSinIdentificar };
+}
+
+export function crearVistaIncursionNaval(tab, controles = {}) {
   const pagina = tab.playwright;
   const comun = crearVistaTrasladoMilitar(tab, { ...controles, leerIsla: () => null });
   let mapa;
+  let marcadorAbierto;
+  let destinoBotinId;
+  let receptorEnFormulario;
   const unica = async localizador => {
     const visible = localizador.filter({ visible: true });
     await visible.waitFor({ state: 'visible', timeout: ESPERA_MS });
     if (await visible.count() !== 1) throw new Error('El control naval debe ser visible e inequívoco');
     return visible;
+  };
+  const seleccionarReceptor = async (menu, receptor) => {
+    await menu.selectOption(receptor);
+    const elegido = await menu.evaluate(el => el.value);
+    if (elegido !== receptor) throw new Error('El juego no seleccionó la colonia receptora del botín');
+    return elegido;
   };
   return {
     tab,
@@ -307,25 +397,71 @@ export function crearVistaIncursionNaval(tab, controles) {
       if (String((await comun.leerContexto()).ciudadId) !== String(id)) await comun.seleccionarCiudad(id);
     },
     async verMundo() {
-      const enlace = controles.verMundo ? await controles.verMundo(tab) : controlPorEtiqueta(pagina, MUNDO);
+      marcadorAbierto = null;
+      destinoBotinId = null;
+      receptorEnFormulario = null;
+      const enlace = controles.verMundo ? await controles.verMundo(tab)
+        : pagina.locator('#js_worldMapLink a').or(controlPorEtiqueta(pagina, MUNDO));
       await (await unica(enlace)).click();
-      mapa = await unica(await controles.mapa(tab));
+      mapa = await unica(controles.mapa ? await controles.mapa(tab) : pagina.locator('#worldmap_iso #worldmap'));
     },
     centrarMapa: pista => controles.centrarMapa?.(tab, mapa, pista),
     leerMarcadores: () => controles.leerMarcadores ? controles.leerMarcadores(tab, mapa) : leerMarcadoresVisibles(mapa),
     async abrirMarcador(marcador) {
+      if (marcador.nativo) {
+        const vigente = (await leerMarcadoresNativos(mapa))
+          .find(candidato => candidato.idCasilla === marcador.idCasilla && candidato.coordenadas === marcador.coordenadas);
+        if (!vigente) throw new Error('El marcador nativo cambió tras la lectura del mapa');
+        await (await unica(vigente.control)).click();
+        marcadorAbierto = vigente;
+        return;
+      }
       const control = await unica(marcador.control);
       const vigente = await control.evaluate((nodo, esperado) => [nodo.getAttribute('aria-label'), nodo.getAttribute('title'),
         nodo.getAttribute('alt'), nodo.innerText, nodo.querySelector('img')?.alt]
         .some(valor => valor?.trim() === esperado), marcador.nombre);
       if (!vigente) throw new Error('El marcador cambió tras la lectura del mapa');
       await control.click();
+      marcadorAbierto = marcador;
     },
-    leerObjetivo: () => controles.leerObjetivo(tab),
-    async abrirFormularioAtaque() {
-      await (await unica(await controles.abrirFormulario(tab))).click();
+    async leerObjetivo() {
+      return controles.leerObjetivo ? controles.leerObjetivo(tab)
+        : leerFichaNativa(await unica(pagina.locator(FICHA_NATIVA)), marcadorAbierto);
     },
-    leerFormulario: comun.leerFormulario,
+    async abrirFormularioAtaque(receptor) {
+      receptorEnFormulario = null;
+      destinoBotinId = null;
+      const entrada = controles.abrirFormulario ? await controles.abrirFormulario(tab)
+        : pagina.locator('#js_islandBarbarianPlundering');
+      const boton = await unica(entrada);
+      const bloqueo = await boton.evaluate(el => el.closest('.disabled,[aria-disabled="true"]') ? el.title || el.innerText : null);
+      if (bloqueo) throw new Error(bloqueo);
+      const selector = pagina.locator('#js_destinationCities select[name="lootDestination"]');
+      if (await selector.count()) {
+        destinoBotinId = await seleccionarReceptor(await unica(selector), receptor);
+      }
+      await boton.click();
+      const formulario = pagina.locator('#blockadeForm').filter({ visible: true });
+      if (!controles.abrirFormulario) await unica(formulario);
+      if (await formulario.count() !== 1) return;
+      const directo = formulario.locator('select[name="lootDestination"]').filter({ visible: true });
+      const destino = await directo.count() ? directo
+        : formulario.locator('select').filter({ has: pagina.locator(`option[value="${receptor}"]`), visible: true });
+      if (await destino.count()) {
+        receptorEnFormulario = await unica(destino);
+        destinoBotinId = await seleccionarReceptor(receptorEnFormulario, receptor);
+      }
+    },
+    async leerFormulario() {
+      if (!controles.leerFormulario) return null;
+      const formulario = await comun.leerFormulario();
+      if (!formulario) return null;
+      const receptor = receptorEnFormulario ? await receptorEnFormulario.evaluate(el => el.value) : destinoBotinId;
+      if (receptor && formulario.destinoBotinId != null && String(formulario.destinoBotinId) !== receptor) {
+        throw new Error('La colonia receptora visible cambió');
+      }
+      return receptor ? { ...formulario, destinoBotinId: receptor } : formulario;
+    },
     ponerCantidad: comun.ponerCantidad,
     confirmarEnvio: comun.confirmarEnvio,
     leerMovimiento: intento => controles.leerMovimiento(tab, intento),
