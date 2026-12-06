@@ -6,6 +6,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { calculate } from '../../lib/icariam/engine.mjs';
 import { wineScenario } from '../../lib/icariam/scenario.mjs';
 import type { City, DashboardState, JournalEntry, LedgerRecord, MapPoint, MapResource, PlanStatus, Resource, Stock } from '../../lib/icariam/dashboard-types';
+import { Horizon } from './horizon';
 import { cityName, coordLabel, Empty, Field, fieldDate, hours, MAP_RESOURCES, n, numeric, RecordContent, RESOURCE, RESOURCES, ResourceMark, Select, time, wineBudget } from './ui';
 
 export const PLAN_MODULES = {
@@ -20,12 +21,6 @@ export type SaveDraft = (draft: Draft, id?: string, revision?: number) => Promis
 const statuses: Record<PlanStatus, string> = {
   proposed: 'Propuesto', pending: 'Pendiente', in_progress: 'En marcha', done: 'Completado', cancelled: 'Cancelado',
 };
-
-export function Horizon({ value, onChange }: { value: number; onChange: (hours: number) => void }) {
-  return <div className="segmented" role="group" aria-label="Horizonte de planificación">
-    {[6, 12, 24, 72].map((option) => <button key={option} type="button" aria-pressed={option === value} onClick={() => onChange(option)}>{option} h</button>)}
-  </div>;
-}
 
 function Save({ draft, onSave }: { draft: Draft | null; onSave: SaveDraft }) {
   const [saving, setSaving] = useState(false);
@@ -192,7 +187,7 @@ function BuildPlan({ city, data, initialBuilding, onSave }: { city: LedgerRecord
     ? initialBuilding : candidates.find(([key]) => key === 'intendencia')?.[0] ?? candidates[0]?.[0] ?? '');
   const level = city.data.buildings?.[building];
   const matched = ref?.buildings[building]?.level === level ? ref?.buildings[building] : undefined;
-  const calculatedCost = matched?.nextCost;
+  const calculatedCost: Stock | undefined = matched?.nextCost;
   const [changes, setChanges] = useState<Partial<Record<Resource, string>>>({});
   const [flow, setFlow] = useState<Partial<Record<Resource, string>>>({});
   const [duration, setDuration] = useState<string>();
@@ -369,7 +364,7 @@ export function Planner({ data, module, setModule, cityId, setCity, horizon, set
   const city = data.cities.find((item) => item.record_id === cityId) ?? data.cities[0];
   const plans = data.entries.filter((entry) => entry.kind === 'plan');
   return <>
-    <div className="section-head"><div><h2>Planificación</h2><p>Simula tus próximos pasos y guarda las opciones que quieras revisar.</p></div><span className="chip"><CalendarRange size={16} />Horizonte {horizon} h</span></div>
+    <div className="section-head"><div><h2>Simulaciones</h2><p>Calcula tus próximos pasos y guarda las opciones que quieras revisar.</p></div><span className="chip"><CalendarRange size={16} />Horizonte {horizon} h</span></div>
     <div className="plan-modules" role="group" aria-label="Módulo de planificación">
       {(Object.keys(PLAN_MODULES) as Module[]).map((key) => { const { label, icon: Icon, description } = PLAN_MODULES[key];
         return <button key={key} aria-pressed={module === key} onClick={() => setModule(key)}>

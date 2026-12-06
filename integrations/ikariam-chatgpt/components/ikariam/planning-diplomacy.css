@@ -1,0 +1,409 @@
+.diplo-stack, .diplo-columns, .diplo-contracts {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+}
+
+.diplo-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.diplo-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  border-color: #d7e1eb;
+  background: linear-gradient(110deg, #edf2f8, #fff 70%);
+}
+
+.diplo-banner .feature-icon {
+  background: #e4ecf5;
+  color: #355d80;
+}
+
+.diplo-banner h2 {
+  font-size: clamp(1.34rem, 3vw, 1.75rem);
+  font-weight: 780;
+  line-height: 1.18;
+  letter-spacing: -.025em;
+}
+
+.diplo-banner p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.diplo-views {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
+}
+
+.diplo-views button, .diplo-contract-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: left;
+  font-weight: 670;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.diplo-views button svg {
+  flex: none;
+  color: var(--teal);
+}
+
+.diplo-views button:hover, .diplo-views button[aria-pressed="true"],
+.diplo-contract-menu button:hover, .diplo-contract-menu button[aria-pressed="true"] {
+  border-color: #a4c8ca;
+  background: #eaf5f5;
+  color: var(--teal-strong);
+}
+
+.diplo-contracts {
+  grid-template-columns: minmax(210px, .75fr) minmax(0, 2fr);
+  align-items: start;
+}
+
+.diplo-contract-menu {
+  display: grid;
+  gap: 6px;
+}
+
+.diplo-contract-menu button {
+  justify-content: space-between;
+  background: #f9fbfc;
+}
+
+.diplo-contract-menu button small {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.diplo-dispatch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f9fbfc;
+}
+
+.diplo-dispatch h4 { font-weight: 740; }
+.diplo-dispatch p { font-size: .88rem; color: var(--muted); }
+.diplo-dispatch-controls { display: flex; align-items: center; gap: 8px; flex: none; font-weight: 700; }
+
+.diplo-records {
+  list-style: none;
+  display: grid;
+  gap: 7px;
+  padding: 0;
+}
+
+.diplo-record {
+  display: grid;
+  gap: 5px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f9fbfc;
+  overflow-wrap: anywhere;
+}
+
+.diplo-record-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.diplo-record-head h4 {
+  font-weight: 740;
+  line-height: 1.25;
+}
+
+.diplo-record-head p, .diplo-record-head small {
+  font-size: .88rem;
+  color: var(--muted);
+}
+
+.diplo-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.diplo-player-row {
+  cursor: pointer;
+}
+
+.diplo-player-row:hover, .diplo-player-row[data-selected="true"] {
+  background: #eaf5f5;
+}
+
+.diplo-player-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: var(--teal-strong);
+  font: inherit;
+  font-weight: 750;
+  text-align: left;
+}
+
+.diplo-player-link svg {
+  flex: none;
+}
+
+.diplo-player-link[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.diplo-resource-panel {
+  display: grid;
+  gap: 12px;
+  scroll-margin: 12px;
+}
+
+.diplo-resource-head {
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+
+.diplo-resource-actions, .diplo-resource-totals th span, .diplo-cargo, .diplo-cargo span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.diplo-resource-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--teal-strong);
+  background: #f9fbfc;
+}
+
+.diplo-resource-close:hover {
+  background: #eaf5f5;
+}
+
+.diplo-resource-totals th small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: .79rem;
+  font-weight: 500;
+}
+
+.diplo-resource-totals th:not(:first-child) span {
+  justify-content: flex-end;
+}
+
+.diplo-resource-totals th:not(:first-child), .diplo-resource-totals td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.diplo-resource-totals th:nth-child(2) svg {
+  color: #80621b;
+}
+
+.diplo-resource-totals th:nth-child(3) svg {
+  color: var(--teal-strong);
+}
+
+.diplo-resource-history {
+  margin-top: 2px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+
+.diplo-resource-history summary {
+  margin-bottom: 8px;
+  color: var(--teal-strong);
+  cursor: pointer;
+  font-weight: 730;
+}
+
+.diplo-resource-history summary small {
+  margin-left: 5px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.diplo-cargo, .diplo-resource-sources {
+  flex-wrap: wrap;
+}
+
+.diplo-cargo {
+  gap: 4px 12px;
+}
+
+.diplo-resource-sources {
+  display: flex;
+  gap: 4px 14px;
+  font-size: .86rem;
+}
+
+.diplo-resource-pending {
+  font-size: .87rem;
+}
+
+.diplo-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #edf2f5;
+  color: #415a69;
+  font-size: .85rem;
+  font-weight: 680;
+  line-height: 1.4;
+}
+
+.diplo-status[data-state="active"] {
+  background: #e2f2ec;
+  color: #125e52;
+}
+
+.diplo-status[data-state="review"], .diplo-status[data-state="proposed"] {
+  background: #f9efdf;
+  color: #764e18;
+}
+
+.diplo-evidence {
+  font-size: .9rem;
+}
+
+.diplo-evidence summary {
+  cursor: pointer;
+  color: var(--teal-strong);
+  font-weight: 650;
+}
+
+.diplo-table th[scope="row"] {
+  text-align: left;
+}
+
+.diplo-table th[aria-sort="descending"] {
+  color: var(--teal-strong);
+}
+
+.diplo-filter {
+  width: min(100%, 340px);
+  margin-bottom: 10px;
+}
+
+.diplo-museums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.diplo-museums div {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #f9fbfc;
+}
+
+.diplo-museums dt {
+  font-size: .92rem;
+  font-weight: 700;
+}
+
+.diplo-museums dd {
+  color: var(--muted);
+  font-size: .87rem;
+}
+
+.diplo-alliance-sources,
+.diplo-alliance-count,
+.diplo-alliance-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.diplo-alliance-filters {
+  margin-bottom: 12px;
+}
+
+.diplo-alliance-count {
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.diplo-alliance-table {
+  overflow: auto;
+}
+
+.diplo-alliance-table table {
+  min-width: 720px;
+}
+
+.diplo-alliance-table th[aria-sort="ascending"] {
+  color: var(--teal-strong);
+}
+
+.diplo-alliance-table tbody th,
+.diplo-alliance-table td {
+  vertical-align: top;
+}
+
+.diplo-alliance-table small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.diplo-alliance-relations,
+.diplo-embassy-options {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.diplo-embassy-options {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.diplo-embassy-section {
+  display: grid;
+  gap: 10px;
+}
+
+.diplo-embassy-section ul {
+  padding-inline-start: 1.25rem;
+}
+
+@media (max-width: 850px) {
+  .diplo-columns, .diplo-contracts {
+    grid-template-columns: 1fr;
+  }
+}

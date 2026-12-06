@@ -2,7 +2,7 @@
 
 import { Building2, Castle, ChartNoAxesColumnIncreasing, ChevronDown, Database, Flag, Grape, MapPin, UsersRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { City, CityReference, JournalEntry, LedgerRecord, OwnIsland, Resource } from '../../lib/icariam/dashboard-types';
+import type { City, CityReference, LedgerRecord, OwnIsland, Resource } from '../../lib/icariam/dashboard-types';
 import { cityName, coordLabel, Empty, fieldDate, getOwnIsland, n, RESOURCE, RESOURCES, ResourceMark, ResourceOptions, time, wineBudget } from './ui';
 
 export function StockByCity({ cities, reference, horizon, onCity }: {
@@ -52,10 +52,10 @@ const CAP_FIELDS = [
   ['priests', 'Sacerdotes'], ['spies', 'Espías'], ['landGarrison', 'Guarnición terrestre'],
 ] as const;
 
-export function CitiesView({ cities, references, own, cityId, setCity, onPlan, onMap, onRecord, entries }: {
+export function CitiesView({ cities, references, own, cityId, setCity, onPlan, onMap, onRecord }: {
   cities: LedgerRecord<City>[]; references: Record<string, CityReference>; own: OwnIsland[]; cityId: string;
   setCity: (id: string) => void; onPlan: (id: string, building?: string) => void;
-  onMap: (x: number, y: number) => void; onRecord: (id: string) => void; entries: LedgerRecord<JournalEntry>[];
+  onMap: (x: number, y: number) => void; onRecord: (id: string) => void;
 }) {
   const [resource, setResource] = useState<Resource>('wine');
   const [buildingQuery, setBuildingQuery] = useState('');
@@ -73,9 +73,6 @@ export function CitiesView({ cities, references, own, cityId, setCity, onPlan, o
   const maxStock = Math.max(baseline ?? 0, current ?? 0, 1);
   const difference = baseline != null && current != null ? current - baseline : null;
   const model = wineBudget(city.data, ref);
-  const cityReports = entries.filter((entry) => entry.account_id === city.account_id);
-  const intendance = cityReports.find((entry) => entry.record_id.startsWith('intendencia-' + city.record_id + '-'));
-  const sanctuary = cityReports.find((entry) => entry.record_id.startsWith('santuario-' + city.record_id + '-'));
   const villageCount = Object.keys(city.data.buildings ?? {}).length;
   return <>
     <div className="section-head"><div><h2>Ciudades</h2><p>Inventario, edificios y observaciones de cada ciudad.</p></div>
@@ -104,7 +101,6 @@ export function CitiesView({ cities, references, own, cityId, setCity, onPlan, o
           </div>
           {city.data.notes && <p className="quiet">{city.data.notes}</p>}
           {island?.reportId && <button className="link-button" onClick={() => onRecord(island.reportId!)}>Ver captura registrada de {island.name}</button>}
-          {sanctuary && <button className="link-button" onClick={() => onRecord(sanctuary.record_id)}>Ver captura del Santuario</button>}
         </section>
         <section className="panel city-resources">
           <div className="card-head"><div><h3>Reservas e inventario</h3><p>Compara la captura inicial con el último corte de cada recurso.</p></div></div>
@@ -125,11 +121,6 @@ export function CitiesView({ cities, references, own, cityId, setCity, onPlan, o
           <p className="quiet">{difference == null ? 'Faltan lecturas comparables.' : 'Cambio observado ' + (difference > 0 ? '+' : '') + n(difference)}.
             {city.data.net_per_hour?.[resource] != null ? ' Flujo observado ' + n(city.data.net_per_hour[resource]) + '/h · ' + time(fieldDate(city.data, 'net_per_hour.' + resource)) + '.' : ''}</p>
         </section>
-        {intendance && <section className="panel">
-          <div className="card-head"><div><h3>{intendance.data.title ?? 'Intendencia de ' + cityName(city)}</h3>
-            <p>{time(intendance.data.observed_at ?? intendance.updated_at)}</p></div>
-            <button className="button secondary" onClick={() => onRecord(intendance.record_id)}>Ver informe</button></div>
-        </section>}
         {ref && <details className="panel disclosure">
           <summary><span>Capacidad y bonificaciones de referencia</span><ChevronDown size={19} /></summary>
           <p className="quiet">Calculadas a partir de los niveles del inventario del {time(ref.baseline.observedAt)}.</p>

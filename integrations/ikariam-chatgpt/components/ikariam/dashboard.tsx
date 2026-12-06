@@ -1,35 +1,46 @@
 'use client';
 
-import { Activity, BookOpen, Building2, CalendarRange, Compass, Database, Grape, Layers3, MapPin, Ship, Swords, TriangleAlert, UsersRound } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Activity, BookOpen, Building2, CalendarClock, CalendarRange, Compass, Database, Grape, Layers3, MapPin, Ship, Swords, TriangleAlert, UsersRound } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { Account, Coordinate, DashboardState, JournalEntry, KnowledgeInfo, LedgerRecord, MapPoint } from '../../lib/icariam/dashboard-types';
-import { AtlasView, MiniAtlas } from './atlas';
-import { CitiesView, StockByCity } from './cities';
-import { Combat, type CombatCatalog, type CombatExample } from './combat';
-import { OtherPlayers } from './other-players';
-import combatUnits from '../../data/combat-units.json';
-import combatExamples from '../../data/combat-examples.json';
-import { Horizon, Planner, type Draft, type Module } from './planner';
-import { cityName, coordLabel, Empty, External, fieldDate, MAP_RESOURCES, n, RecordContent, RESOURCE, ResourceMark, time, wineBudget } from './ui';
+import type { Draft, Module } from './planner';
+import { Horizon } from './horizon';
+import { Planning, type PlanningSection } from './planning';
+import type { PlanningState } from '../../lib/icariam/planning';
+import { cityName, coordLabel, Empty, External, fieldDate, MAP_RESOURCES, n, PanelLoading, RecordContent, RESOURCE, ResourceMark, time, wineBudget } from './ui';
+
+const AtlasView = lazy(() => import('./atlas').then(({ AtlasView }) => ({ default: AtlasView })));
+const MiniAtlas = lazy(() => import('./atlas').then(({ MiniAtlas }) => ({ default: MiniAtlas })));
+const CitiesView = lazy(() => import('./cities').then(({ CitiesView }) => ({ default: CitiesView })));
+const StockByCity = lazy(() => import('./cities').then(({ StockByCity }) => ({ default: StockByCity })));
+const Combat = lazy(() => import('./dashboard-combat'));
+const OtherPlayers = lazy(() => import('./other-players').then(({ OtherPlayers }) => ({ default: OtherPlayers })));
+const ExecutionPanel = lazy(() => import('./execution-panel').then(({ ExecutionPanel }) => ({ default: ExecutionPanel })));
+const Planner = lazy(() => import('./planner').then(({ Planner }) => ({ default: Planner })));
 
 const TABS = [
+  { id: 'planes', label: 'Planificación', icon: CalendarRange },
   { id: 'resumen', label: 'Resumen', icon: Activity },
   { id: 'atlas', label: 'Mapa de Atlas', icon: Compass },
   { id: 'ciudades', label: 'Ciudades', icon: Building2 },
   { id: 'jugadores', label: 'Otros jugadores', icon: UsersRound },
   { id: 'combate', label: 'Combate', icon: Swords },
-  { id: 'planes', label: 'Planificación', icon: CalendarRange },
+  { id: 'turnos', label: 'Turnos', icon: CalendarClock },
   { id: 'registro', label: 'Registro', icon: BookOpen },
 ] as const;
 type Tab = (typeof TABS)[number]['id'];
 const isTab = (value: string): value is Tab => TABS.some(({ id }) => value === id);
+const PLANNING_HASHES = {
+  'plan-operativo': 'operations', 'ciudades-del-imperio': 'growth', comercio: 'trade', 'planes-militares': 'military',
+  espionaje: 'spy', diplomacia: 'diplomacy', rapina: 'piracy', 'proyecciones-culturales': 'projection_theater',
+} satisfies Record<string, PlanningSection>;
 
 function Header({ tab, navigate, account, accounts }: {
   tab: Tab; navigate: (tab: Tab) => void; account: LedgerRecord<Account> | null; accounts: LedgerRecord<Account>[];
 }) {
   return <header className="topbar">
     <div className="frame topbar-inner">
-      <a className="brand" href="#resumen" onClick={(e) => { e.preventDefault(); navigate('resumen'); }}>
+      <a className="brand" href="#planes" onClick={(e) => { e.preventDefault(); navigate('planes'); }}>
         <img src="/favicon.svg" alt="" width="38" height="38" /><span>IKARIAM</span>
       </a>
       <nav aria-label="Navegación del cuartel">
@@ -100,7 +111,7 @@ function Overview({ data, horizon, setHorizon, center, navigate, onCity, onSelec
         <div className="card-head"><div><h3>{hasMap ? 'Tus islas en Atlas' : 'Cartografía de Atlas'}</h3>
           <p>{hasMap ? data.ownIslands.length + ' islas propias · ' + coordLabel(center.x, center.y) + ' de referencia' : n(data.atlas.islands) + ' islas cartografiadas'}</p></div>
           <button className="map-quick" onClick={() => navigate('atlas')} aria-label="Abrir mapa de Atlas"><Compass size={22} /></button></div>
-        {hasMap && <MiniAtlas points={data.nearby} own={data.ownIslands} center={center} onSelect={onSelect} />}
+        {hasMap && <Suspense fallback={<p className="quiet" role="status">Cargando mapa…</p>}><MiniAtlas points={data.nearby} own={data.ownIslands} center={center} onSelect={onSelect} /></Suspense>}
         <div className="map-resource-strip" aria-label="Distribución mundial de recursos">
           {MAP_RESOURCES.map((resource) => <div key={resource}><span><ResourceMark resource={resource} size={16} />{RESOURCE[resource].label}</span>
             <strong>{n(data.atlas.byResource[resource])}</strong></div>)}
@@ -145,6 +156,7 @@ function Registry({ data, knowledge, selected, select }: {
       <button type="button" aria-pressed={section === 'knowledge'} onClick={() => setSection('knowledge')}>Guías de Ikariam</button>
     </div>
     {section === 'observations' ? <>
+      {data.entriesLimited && <p className="quiet">Se muestran las fichas y los registros recientes de la cuenta.</p>}
       <div className="registry-layout">
         <section className="panel record-list"><h3>Datos registrados</h3>
           {records.length ? records.map((record) => <button key={record.record_id} type="button" aria-pressed={active?.record_id === record.record_id}
@@ -181,10 +193,12 @@ function Registry({ data, knowledge, selected, select }: {
   </>;
 }
 
-export function Dashboard({ data: initial, knowledge, signedIn, signInUrl }: {
-  data: DashboardState; knowledge: KnowledgeInfo[]; signedIn: boolean; signInUrl: string;
+export function Dashboard({ data: initial, planning: initialPlanning, knowledge, signedIn, signInUrl, referenceAt }: {
+  data: DashboardState; planning: PlanningState; knowledge: KnowledgeInfo[]; signedIn: boolean; signInUrl: string; referenceAt: string;
 }) {
-  const [tab, setTab] = useState<Tab>('resumen');
+  const [tab, setTab] = useState<Tab>('planes');
+  const [planning, setPlanning] = useState(initialPlanning);
+  const [planningSection, setPlanningSection] = useState<PlanningSection>('growth');
   const [entries, setEntries] = useState(initial.entries);
   const [cityId, setCityId] = useState(initial.cities[0]?.record_id ?? '');
   const [module, setModule] = useState<Module>('wine');
@@ -196,13 +210,19 @@ export function Dashboard({ data: initial, knowledge, signedIn, signInUrl }: {
   const [playerName, setPlayerName] = useState('');
   const data = useMemo(() => ({ ...initial, entries }), [initial, entries]);
   const center = data.account?.data.server_settings?.server_code === 's74-es'
-    ? data.cities.find((city) => city.data.capital)?.data.coordinates ?? data.ownIslands[0] ?? { x: 50, y: 50 }
+    ? data.cities.find((city) => city.data.capital)?.data.coordinates ?? data.ownIslands[0] ?? { x: 44, y: 89 }
     : { x: 50, y: 50 };
   useEffect(() => {
     function locationTab() {
       const next = window.location.hash.slice(1);
-      if (isTab(next)) setTab(next);
-      else setTab('resumen');
+      const section = Object.entries(PLANNING_HASHES).find(([hash]) => hash === next)?.[1];
+      if (section) {
+        setPlanningSection(section);
+        setTab('planes');
+      } else {
+        if (next === 'planes' || !next) setPlanningSection('growth');
+        setTab(isTab(next) ? next : 'planes');
+      }
     }
     locationTab();
     window.addEventListener('popstate', locationTab);
@@ -218,7 +238,13 @@ export function Dashboard({ data: initial, knowledge, signedIn, signInUrl }: {
     setModule(next);
     if (id) setCityId(id);
     setBuilding(key);
+    setPlanningSection('simulations');
     navigate('planes');
+  }
+  function selectPlanningSection(section: PlanningSection) {
+    const hash = '#' + (Object.entries(PLANNING_HASHES).find(([, id]) => id === section)?.[0] ?? 'planes');
+    if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+    setPlanningSection(section);
   }
   function openCity(id: string) { setCityId(id); navigate('ciudades'); }
   function openRecord(id: string) { setRecord(id); navigate('registro'); }
@@ -258,24 +284,34 @@ export function Dashboard({ data: initial, knowledge, signedIn, signInUrl }: {
   </div>;
 
   return <div className="dashboard">
-    <Header tab={tab} navigate={navigate} account={data.account} accounts={data.accounts} />
+    <Header tab={tab} navigate={(next) => {
+      if (next === 'planes') setPlanningSection('growth');
+      navigate(next);
+    }} account={data.account} accounts={data.accounts} />
     <main className={'frame main-frame' + (tab === 'jugadores' ? ' players-frame' : '')} id="contenido">
       {tab !== 'jugadores' && data.connectionError && <p className="notice warning" role="alert"><TriangleAlert size={18} />El registro de la cuenta no está disponible. <a href="">Volver a cargar</a></p>}
+      {data.entryCoverage?.operationalComplete === false && tab !== 'jugadores' &&
+        <p className="notice warning"><TriangleAlert size={18} aria-hidden="true" />
+          La lectura operativa está incompleta. Revisa las fuentes pendientes en el Plan operativo.</p>}
       {tab !== 'jugadores' && !data.account && !data.connectionError && <p className="notice"><Database size={18} />Registra tu cuenta desde el chat de Ikariam para cargar tus ciudades y guardar planes.</p>}
-      {tab === 'resumen' && <Overview data={data} horizon={horizon} setHorizon={setHorizon} center={center} navigate={navigate} onCity={openCity}
-        onSelect={(point) => openMap(point[0], point[1])} openPlan={openPlan} />}
-      {tab === 'atlas' && <AtlasView own={data.account?.data.server_settings?.server_code === 's74-es' ? data.ownIslands : []}
-        center={center} initial={mapFocus} onRecord={openRecord} onSelect={(point) => setMapFocus({ x: point[0], y: point[1] })}
-        onPlan={(point) => { setTarget(point); openPlan('expand'); }} />}
-      {tab === 'ciudades' && <CitiesView cities={data.cities} references={data.references} own={data.ownIslands} cityId={cityId} setCity={setCityId}
-        onPlan={(id, key) => openPlan('build', id, key)} onMap={openMap} onRecord={openRecord} entries={data.entries} />}
-      {tab === 'jugadores' && <OtherPlayers worldPoints={data.nearby} selectedName={playerName} selectName={setPlayerName} />}
-      {tab === 'combate' && <Combat units={combatUnits as CombatCatalog} examples={combatExamples as unknown as CombatExample[]}
-        cities={data.cities} merchantCapacity={data.account?.data.merchant_capacity} />}
-      {tab === 'planes' && <Planner data={data} module={module} setModule={(next) => { setModule(next); setBuilding(undefined); }}
-        cityId={cityId} setCity={(id) => { setCityId(id); setBuilding(undefined); }}
-        horizon={horizon} setHorizon={setHorizon} target={target} building={building} save={save} onMap={() => openMap()} />}
-      {tab === 'registro' && <Registry data={data} knowledge={knowledge} selected={record} select={setRecord} />}
+      <Suspense fallback={<PanelLoading />}>
+        {tab === 'resumen' && <Overview data={data} horizon={horizon} setHorizon={setHorizon} center={center} navigate={navigate} onCity={openCity}
+          onSelect={(point) => openMap(point[0], point[1])} openPlan={openPlan} />}
+        {tab === 'atlas' && <AtlasView own={data.account?.data.server_settings?.server_code === 's74-es' ? data.ownIslands : []}
+          center={center} initial={mapFocus} onRecord={openRecord} onSelect={(point) => setMapFocus({ x: point[0], y: point[1] })}
+          onPlan={(point) => { setTarget(point); openPlan('expand'); }} />}
+        {tab === 'ciudades' && <CitiesView cities={data.cities} references={data.references} own={data.ownIslands} cityId={cityId} setCity={setCityId}
+          onPlan={(id, key) => openPlan('build', id, key)} onMap={openMap} onRecord={openRecord} />}
+        {tab === 'jugadores' && <OtherPlayers worldPoints={data.nearby} selectedName={playerName} selectName={setPlayerName} />}
+        {tab === 'combate' && <Combat cities={data.cities} merchantCapacity={data.account?.data.merchant_capacity} />}
+        {tab === 'turnos' && <ExecutionPanel key={data.account?.record_id} account={data.account} cities={data.cities} entries={data.entries} openRecord={openRecord} />}
+        {tab === 'planes' && <Planning data={data} planning={planning} setPlanning={setPlanning} section={planningSection} referenceAt={referenceAt}
+          select={selectPlanningSection} onBuild={(id, key) => openPlan('build', id, key)} onMap={(point) => openMap(point.x, point.y)}
+          simulations={<Planner data={data} module={module} setModule={(next) => { setModule(next); setBuilding(undefined); }}
+          cityId={cityId} setCity={(id) => { setCityId(id); setBuilding(undefined); }}
+          horizon={horizon} setHorizon={setHorizon} target={target} building={building} save={save} onMap={() => openMap()} />} />}
+        {tab === 'registro' && <Registry data={data} knowledge={knowledge} selected={record} select={setRecord} />}
+      </Suspense>
     </main>
     <footer className="frame footer"><span>Ikariam · Cuartel de mando</span>
       <span>Capturas e inventarios registrados. Mapa de IkaDatos.</span>

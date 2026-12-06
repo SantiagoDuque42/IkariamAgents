@@ -116,3 +116,7 @@ export function RecordContent({ content }: { content?: string }) {
   }
   return <div className="record-content">{blocks}</div>;
 }
+
+export function PanelLoading() {
+  return <section className="panel" aria-busy="true"><p role="status">Cargando sección…</p></section>;
+}
