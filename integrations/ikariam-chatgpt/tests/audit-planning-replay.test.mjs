@@ -143,3 +143,85 @@ test('Auditoría: transición de una revisión de ciudad mantiene evidencia inde
     }]);
   } finally { db.close(); }
 });
+
+test('Atlas: los recibos y la cola comprobada sobreviven a un corte incompatible, sin contar doble una carga ni certificar una ETA', async () => {
+  const db = store();
+  const account_id = 'atlas-regression-test';
+  const base = Date.now();
+  const t = (minutes) => new Date(base + minutes * 60000).toISOString();
+  const call = (name, args = {}) => runTool(name, { account_id, ...args }, 'audit-test-owner', db);
+  const save = (kind, entry_id, content, status = 'in_progress', expected_revision = 0) => call('save_entry', {
+    kind, entry_id, expected_revision, data: { title: entry_id, status, content: JSON.stringify(content), observed_at: t(-4) },
+  });
+  const putLoad = (movement, destination, amount, ships, arrival, source = 'donor', extra = {}) => {
+    const verified_loading = { movement_id: movement, observed_at: t(-12), arrival_estimate: t(arrival), return_estimate: t(60) };
+    return {
+      origin_city_id: source, destination_city_id: destination, cargo: { wood: amount }, merchant_ships: ships,
+      last_verified_milestone: 'verified_loading', milestones: { verified_loading }, proof: verified_loading, ...extra,
+    };
+  };
+  try {
+    await call('save_account', { data: { alias: 'Atlas de prueba', world: 'Atlas' } });
+    for (const [id, name] of [['donor','Donante Uno'],['second-donor','Bosquedal'],['novaria','Novaria'],['marmoria','Marmoria']]) {
+      await call('save_city', { city_id: id, observed_at: t(-20), data: { name,
+        buildings: id === 'marmoria' ? { oficina_arquitecto: 34, carpinteria: 12 } : undefined,
+      } });
+    }
+    await save('note', 'ops-state-v1', { snapshot_id: 'atlas-old' });
+    await save('note', 'ops-planificacion-evidencia-v1', {
+      schema_version: '1.0.0', account_id, world: 'Atlas', snapshot_id: 'atlas-old', observed_at: t(-30),
+      revisions: { 'note:ops-state-v1': 1 },
+    });
+    await save('note', 'ops-state-v1', { snapshot_id: 'atlas-old', last_cycle_id: 'cycle-synthetic-001' }, 'in_progress', 1);
+    await save('plan', 'marmoria-reductores-35', {
+      project_id: 'marmoria-reductores-35', city_id: 'marmoria', target_levels: { oficina_arquitecto: 35, carpinteria: 35 },
+      observed_levels: { oficina_arquitecto: 34, carpinteria: 12 }, latest_verified_at: t(-5),
+      queue: { last_verified: { active: 33, waiting: [34] } },
+      latest_verified_queue: [
+        { building_key: 'oficina_arquitecto', position: 11, level: 35, phase: 'active', ends_estimated: t(90) },
+        ...[13,14,15].map(level => ({ building_key: 'carpinteria', position: 16, level, phase: 'queued', cost: { wood: 400 } })),
+      ],
+      queue_slots: { occupied: 4, total: 6 },
+    });
+    await save('report', 'ops-receipt-donor-novaria', putLoad('90000001', 'novaria', 37000, 74, 30));
+    await save('report', 'ops-receipt-second-donor-novaria', putLoad('90000002', 'novaria', 35000, 70, 30, 'second-donor'));
+    await save('report', 'ops-receipt-donor-marmoria', putLoad('90000003', 'marmoria', 2000, 4, -2));
+    await save('report', 'transporte-90000001', {
+      action: { type: 'transport_goods', city_id: 'donor', destination_city_id: 'novaria', cargo: { wood: 37000 } },
+      proof: { at: t(-12), eta: t(30), movement_id: '90000001' },
+    });
+    await save('report', 'ops-receipt-older-returned', {
+      origin: 'donor', destination: 'novaria', movement_id: '90000004', cargo: { wood: 37000 }, stage: 'returned',
+      milestones: { loading: { observed_at: t(-90) }, delivery: { occurred_local: t(-40), observed_at: t(-32) }, fleet_return: { observed_at: t(-32) } },
+    });
+    await save('report', 'ops-receipt-cancelled', putLoad('90000005', 'novaria', 72500, 145, 10, 'donor', {
+      last_verified_milestone: 'cancelled',
+      milestones: { loading: { observed_at: t(-75) }, cancelled: { observed_at: t(-45) } },
+      movement_id: '90000005',
+    }));
+    await save('report', 'ops-receipt-foreign', putLoad('90000006', 'novaria', 500, 1, 45, 'donor', { world: 'Not Atlas' }));
+    const plan = await call('get_operational_plan');
+    assert.equal(plan.evidenceQuality.issues[0].reason, 'state_mismatch');
+    const queue = plan.milestones.slice(0, 4);
+    assert.deepEqual(queue.map(x=>[x.level,x.phase,x.status]), [
+      [35,'active','queued'],[13,'queued','queued'],[14,'queued','queued'],[15,'queued','queued'],
+    ]);
+    assert.ok(queue.slice(1).every(x=>x.startAt == null && x.finishAt == null));
+    assert.ok(!plan.actions.some(x=>queue.some(m=>m.id===x.milestoneId) && ['build','ship'].includes(x.kind)));
+    assert.equal(plan.verifiedTransports.length, 3);
+    const novaria = plan.verifiedTransports.filter(x=>x.destinationId==='novaria');
+    assert.equal(novaria.reduce((sum,x)=>sum+x.cargo.wood,0),72000);
+    assert.equal(plan.verifiedTransports.reduce((sum,x)=>sum+x.ships,0),148);
+    const marmoria = plan.verifiedTransports.find(x=>x.destinationId==='marmoria');
+    assert.ok(marmoria.needsReconciliation);
+    assert.equal(marmoria.deliveredAt,null);
+    assert.equal(marmoria.returnedAt,null);
+
+    const closed = { stage: 'delivered_and_merchants_released', movement_id: '90000003', observed_at: t(-1), time: t(-2) };
+    await save('report', 'ops-receipt-donor-marmoria', putLoad('90000003', 'marmoria', 2000, 4, -2, 'donor', { latest_milestone: closed }), 'done', 1);
+    const after = await call('get_operational_plan');
+    assert.ok(!after.verifiedTransports.some(x=>x.id==='90000003'));
+    assert.equal(after.verifiedTransports.length, 2);
+  } finally { db.close(); }
+});
+
