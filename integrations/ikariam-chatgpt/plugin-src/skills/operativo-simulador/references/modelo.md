@@ -32,7 +32,7 @@ La entrada de `project` incluye `account_id`, `world`, `snapshot_id`, `as_of`, `
   "snapshot_id": "demo-0200",
   "as_of": "2026-12-01T04:00:00+01:00",
   "series": [{
-    "key": "city:demo-city:wine",
+    "key": "city:demo-vinaria:wine",
     "unit": "wine",
     "observed_at": "2026-12-01T02:00:00+01:00",
     "stock": 2000,
