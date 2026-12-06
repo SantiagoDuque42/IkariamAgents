@@ -16,7 +16,9 @@ El resultado contiene propuestas por necesidad, comparativa con origen único, �
 
 Las `revisionesFlotaSugeridas` identifican cuándo mirar el contador durante una sesión ordinaria. Un retorno previsto orienta la siguiente comprobación. La flota se puede volver a asignar al ver y conciliar los barcos libres con una lectura nueva. Ninguna hora sugerida crea una tarea programada.
 
-Para comprobar varios envíos del corte, usar `leerMovimientosMercantes(tab, {movimientoIds, abrirPanel})` con los IDs de juego ya conocidos. Abrir **Flota mercante** una vez con `abrirPanel: true` si la revisión puede cambiar una decisión y el panel aún no se ve. Por defecto aprovecha el panel abierto. Sin IDs solo lee el reloj y los contadores de la barra. Una cifra ausente devuelve `null`.
+Para comprobar varios envíos del corte, usar `leerMovimientosMercantes(tab, {movimientoIds, abrirPanel})` con los IDs de juego ya conocidos. Abrir **Flota mercante** una vez con `abrirPanel: true` si la revisión puede cambiar una decisión y el panel aún no se ve. Por defecto aprovecha el panel abierto. Verifica cuenta y reloj en la misma lectura que los contadores y las filas. Sin IDs, basta esa lectura de cabecera. Una cifra ausente devuelve `null`.
+
+Al usar el acceso por Puerto comercial, abrir el enlace DOM de la parcela verificada. Cotejar ciudad, posición y panel de destino antes de usarlo. Conservar su evidencia para el formulario y los acuses.
 
 El resultado contiene `reloj`, `libres`, `totales`, `panelVisible` y `movimientos`. Solo se devuelven las celdas visibles del ID solicitado cuando su fila es inequívoca. Una fila ausente, oculta o ambigua conserva el estado `desconocido`. Integrar la lectura en la revisión común y conciliar cada hito con las evidencias del apartado siguiente. La ETA sirve para escoger el momento de revisión.
 
