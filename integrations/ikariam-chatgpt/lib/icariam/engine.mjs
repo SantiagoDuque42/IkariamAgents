@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {tradeQuery,tradeWrite} from './trade-contract.mjs';
 export const resourceNames=['wood','wine','marble','crystal','sulfur'];
 const id=z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
 const gridPoint=z.number().int().min(0).max(1000);
@@ -25,7 +26,10 @@ const cityData=z.object({
  source:z.string().min(1).max(300).optional(),notes:z.string().max(6000).optional()
 }).strict().refine(x=>Object.keys(x).length>0,'Aporta al menos un campo.');
 const entryKind=z.enum(['task','note','plan','research','army','fleet','trade','report']);
-const entryData=z.object({title:z.string().min(1).max(200).optional(),content:z.string().max(16000).optional(),status:z.enum(['proposed','pending','in_progress','done','cancelled']).optional(),priority:z.enum(['urgent','high','normal','low']).optional(),due_at:z.string().datetime({offset:true}).nullable().optional(),observed_at:stamp.optional(),source:z.string().max(300).optional()}).strict().refine(x=>Object.keys(x).length>0,'Aporta al menos un campo.');
+const ledgerKind=z.enum(['account','city',...entryKind.options]);
+export const ENTRY_CONTENT_LIMIT=16000;
+export const OPERATIONAL_CONFIG_CONTENT_LIMIT=24000;
+const entryData=z.object({title:z.string().min(1).max(200).optional(),content:z.string().max(OPERATIONAL_CONFIG_CONTENT_LIMIT).optional(),status:z.enum(['proposed','pending','in_progress','done','cancelled']).optional(),priority:z.enum(['urgent','high','normal','low']).optional(),due_at:z.string().datetime({offset:true}).nullable().optional(),observed_at:stamp.optional(),source:z.string().max(300).optional()}).strict().refine(x=>Object.keys(x).length>0,'Aporta al menos un campo.');
 const calcs=z.discriminatedUnion('operation',[
  z.object({operation:z.literal('projection'),stock:money,net_per_hour:rate,hours:z.number().finite().min(0).max(8760),capacity:money.optional()}).strict(),
  z.object({operation:z.literal('shortfall'),resources:z.array(z.object({resource:z.enum(resourceNames),stock:money,cost:money,net_per_hour:rate.optional()}).strict()).min(1).max(5)}).strict(),
@@ -51,10 +55,22 @@ const schemas={
  search_knowledge:z.object({query:z.string().max(300),limit:z.number().int().min(1).max(10).optional()}).strict(),
  read_knowledge:z.object({module_id:id}).strict(),
  list_accounts:z.object({}).strict(),
- get_account:z.object({account_id:id}).strict(),
+ get_account:z.object({account_id:id,
+  record:z.object({kind:ledgerKind,record_id:id}).strict().optional(),
+  cursor:z.object({updated_at:z.string().datetime({offset:true}),kind:ledgerKind,record_id:id}).strict().optional(),
+  limit:z.number().int().min(1).max(100).optional(),
+ }).strict().refine(x=>!x.record||!x.cursor,'Para un registro exacto no pases cursor.'),
+ get_operational_plan:z.object({account_id:id,turn_open:z.boolean().optional()}).strict(),
+ get_trade:tradeQuery,
+ save_trade:tradeWrite,
  save_account:z.object({account_id:id,expected_revision:expected,data:accountData}).strict(),
  save_city:z.object({account_id:id,city_id:id,expected_revision:expected,observed_at:stamp,data:cityData}).strict(),
- save_entry:z.object({account_id:id,entry_id:id,kind:entryKind,expected_revision:expected,data:entryData}).strict(),
+ save_entry:z.object({account_id:id,entry_id:id,kind:entryKind,expected_revision:expected,data:entryData}).strict().superRefine((entry,ctx)=>{
+  const isOperationalConfig=entry.kind==='note'&&entry.entry_id==='ops-config-v1';
+  if(!isOperationalConfig&&(entry.data.content?.length??0)>ENTRY_CONTENT_LIMIT){
+   ctx.addIssue({code:'custom',path:['data','content'],message:'El contenido supera el límite de '+ENTRY_CONTENT_LIMIT+' caracteres.'});
+  }
+ }),
  get_history:z.object({account_id:id,kind:z.enum(['account','city',...entryKind.options]),record_id:id,limit:z.number().int().min(1).max(50).optional()}).strict(),
  audit_account:z.object({account_id:id,horizon_hours:z.number().finite().min(1).max(168).optional()}).strict(),
  combat_catalog:z.object({mode:combatMode.optional()}).strict(),
@@ -77,6 +93,26 @@ const schemas={
  }).strict().refine(x=>Object.values(x.sides[0].army).some(n=>n>0)&&
   (Object.values(x.sides[1].army).some(n=>n>0)||(x.mode==='land'&&(x.wallLevel??0)>0)),
   'Introduce tropas atacantes y tropas defensoras o una muralla.'),
+ evaluate_barbarian_campaign:z.object({
+  account_id:id,
+  island_key:z.string().regex(/^\d{1,4}:\d{1,4}$/),
+  observation:z.object({
+   observed_at:stamp, evidence:z.string().trim().min(1).max(200).optional(),
+   level:z.number().int().min(1).max(50), attackable:z.boolean().optional(),
+   wall_level:z.number().int().min(0).max(100).optional(), field_level:z.number().int().min(1).max(100).optional(),
+   defenders:combatArmy.optional(), defeated_level:z.number().int().min(1).max(50).optional(),
+   loot:optionalResources.optional(), base_army:combatArmy.optional(), incoming_army:combatArmy.optional(),
+   combat:combatSide.omit({army:true}).optional(),
+   donors:z.array(z.object({
+    city_id:id, army:combatArmy, travel_seconds:z.number().int().min(0).max(1e7).optional(),
+   }).strict()).max(30).optional(),
+   available_ships:z.number().int().min(0).max(1e7).optional(), fleet_total:z.number().int().min(0).max(1e7).optional(),
+   merchant_capacity:money.positive().optional(), warehouse_space:optionalResources.optional(),
+  }).strict().superRefine((entry, ctx) => {
+   if (entry.defeated_level != null && !entry.evidence) ctx.addIssue({code:'custom',path:['evidence'],message:'Vincula el informe de victoria observado.'});
+   if (entry.available_ships != null && entry.fleet_total != null && entry.available_ships > entry.fleet_total) ctx.addIssue({code:'custom',path:['available_ships'],message:'Los barcos libres exceden la flota.'});
+  }),
+ }).strict(),
  search_atlas_map:z.object({
   account_id:id.optional(),
   x:gridPoint.optional(),
@@ -120,7 +156,10 @@ const descriptions={
  search_knowledge:'Busca conceptos y guías de Ikariam en la base revisada. Query vacío devuelve el índice. Devuelve módulos y fuentes.',
  read_knowledge:'Lee un módulo completo de conocimiento de Ikariam con fuentes, fecha y límites de vigencia.',
  list_accounts:'Lista únicamente las cuentas de Ikariam registradas por el usuario actual en Ikariam.',
- get_account:'Lee ficha, ciudades y planes registrados de una cuenta. Son observaciones aportadas, no datos en vivo de Gameforge.',
+ get_account:'Lee ficha, ciudades, estado y compromisos activos, más una página del diario. Para continuar el diario usa next_cursor como cursor; para buscar un registro concreto aporta record con tipo e ID. Son datos registrados, no datos en vivo.',
+ get_operational_plan:'Calcula el plan operativo de 24 horas, siete días y 30 días con objetivos, cola y saldos del corte. Devuelve hitos, faltantes, alternativas de SHIPPER, acopio Premium y, si está activado, investmentPlan con el contraste de SIMULADOR, lecturas pendientes y propuestas de inversión para ORQUESTRADOR. Usa turn_open solo durante un turno abierto.',
+ get_trade:'Consulta Comercio: planes y movimientos externos, directorio de WORLDLORD, solicitudes o recursos conciliados por jugador en Diplomacia. Filtra por jugador, canal y paginación según la vista.',
+ save_trade:'Guarda un plan de tienda o trueque, concilia un movimiento con su referencia y evidencia, cancela un plan o solicita a WORLDLORD la ficha de un jugador. No pulsa controles del juego.',
  save_account:'Crea o modifica parcialmente una ficha. No inventar datos. Para datos numéricos actuales incluir observed_at. Para modificar hace falta expected_revision de la última lectura; 0 para crear.',
  save_city:'Registra una observación parcial de ciudad con fecha. Funde solo campos aportados y conserva la fecha por campo e historial. expected_revision debe coincidir para actualizar; 0 para crear.',
  save_entry:'Guarda o actualiza tarea, plan, nota, investigación, ejército, flota, oferta o informe. No ejecuta acciones en el juego. Para actualizar requiere expected_revision.',
@@ -128,10 +167,11 @@ const descriptions={
  audit_account:'Detecta riesgos con las últimas observaciones: vino, oro, capacidad, corrupción y antigüedad. No presume tasas faltantes ni ejecuta acciones.',
  combat_catalog:'Lista las unidades terrestres, bárbaras y navales del simulador de Ikariam con estadísticas, fuentes y ejemplos. mode: land para tierra, naval para mar.',
  simulate_battle:'Simula por rondas dos formaciones de Ikariam con unidades del catálogo, moral, reservas, munición, muralla terrestre y Fragua. sides[0] atacante, sides[1] defensor. army usa ID de unidad y cantidad. reinforcements indica ronda de entrada desde la 2, bando y ejército. fieldLevel indica Intendencia en tierra o el mayor nivel de Puerto/Astillero en mar. Indica mejoras de taller por bando o ID de unidad y, si los has medido, los valores por tramo de muralla. Devuelve estimaciones de combate dentro del juego.',
+ evaluate_barbarian_campaign:'Actualiza un plan activo de Planes militares con el nivel y la guarnición del pueblo, tropas libres de la base y donantes, refuerzos en tránsito, mercantes y espacio proyectado. Usa solo observaciones verificadas. Devuelve tramo actual, próximo, órdenes de traslado propuestas y evaluación de botín. No cursa órdenes del juego.',
  search_atlas_map:'Consulta la copia fechada del mapa de Atlas España (s74-es) de IkaDatos. Admite coordenada exacta (X e Y), radio en casillas, recurso y nivel mínimo, nivel mínimo de aserradero, maravilla, alianza observada, mínimo de plazas y paginación. Con account_id contrasta las ciudades propias registradas. Devuelve cobertura y fecha; verifica las plazas en el juego.',
  calculate:'Cálculos deterministas de proyección, recursos pendientes, capacidad de transporte, retorno, investigación y corrupción colonial de referencia. Usa datos efectivos aportados; no inventa costes ni bonificaciones.'
 };
-const writes=new Set(['save_account','save_city','save_entry']);
+const writes=new Set(['save_account','save_city','save_entry','save_trade','evaluate_barbarian_campaign']);
 export const toolDefinitions=Object.entries(schemas).map(([name,schema])=>({name,description:descriptions[name],inputSchema:jschema(schema),annotations:{readOnlyHint:!writes.has(name),destructiveHint:false,idempotentHint:!writes.has(name),openWorldHint:false}}));
 export function validateInput(name,args){if(!schemas[name])throw new Error('Herramienta desconocida.');return schemas[name].parse(args??{});}
 export function mergeData(previous,patch){const out={...previous};for(const [k,v] of Object.entries(patch)){if(['__proto__','prototype','constructor'].includes(k))throw new Error('Campo inválido.');if(v&&typeof v==='object'&&!Array.isArray(v))out[k]=mergeData(previous?.[k]??{},v);else out[k]=v;}return out;}

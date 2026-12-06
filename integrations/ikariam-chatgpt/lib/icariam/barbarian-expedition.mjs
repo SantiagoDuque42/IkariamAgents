@@ -67,15 +67,29 @@ export function simulateBarbarianExpedition({ village, attacker, units, includeS
   const wins = scenarios.filter((result) => result.winner === 'attack').length;
   const rounds = scenarios.map((result) => result.rounds.length);
   const losses = scenarios.map((result) => total(result.sides[0].losses));
+  const lossesByUnit = {};
+  for (const scenario of scenarios) {
+    for (const [id, count] of Object.entries(scenario.sides[0].losses)) {
+      lossesByUnit[id] = Math.max(lossesByUnit[id] ?? 0, count);
+    }
+  }
   const complete = scenarios.every((result) => result.excluded.every((army) => !Object.keys(army).length));
   return {
-    wins, complete, report: scenarios[0], rounds: [Math.min(...rounds), Math.max(...rounds)],
+    wins, complete, lossesByUnit, report: scenarios[0], rounds: [Math.min(...rounds), Math.max(...rounds)],
     losses: [Math.min(...losses), Math.max(...losses)],
   };
 }
 
+export function swordsmenForFlanks(village, units) {
+  const swordsman = units.find(unit => unit.id === 'swordsman');
+  if (!swordsman?.size) return 0;
+  const { slots, capacity } = battlefield('land', village.level >= 44 ? 100 : village.fieldLevel).lanes.flank;
+  return slots * Math.floor(capacity / swordsman.size);
+}
+
 export function suggestBarbarianArmy({ village, attacker, units, profile }) {
-  if (total(attacker.army) > 0) {
+  const swordsmen = swordsmenForFlanks(village, units);
+  if (total(attacker.army) > 0 && (attacker.army.swordsman ?? 0) >= swordsmen) {
     const result = simulateBarbarianExpedition({ village, units, attacker });
     if (result.complete && result.wins === BARBARIAN_SEEDS.length) return { army: attacker.army, additions: {}, result };
   }
@@ -95,18 +109,16 @@ export function suggestBarbarianArmy({ village, attacker, units, profile }) {
   } else {
     baseline = {
       [choice.front]: Math.max(fill(choice.front, 'front'), Math.ceil(infantry / (index.get(choice.front).size * 3))),
-      [choice.siege]: fill(choice.siege, 'artillery'),
       [choice.ranged]: fill(choice.ranged, 'ranged'),
       cook: village.level < 20 ? 10 : 20,
     };
-    if (defenders['barbarian-knifeman']) {
-      baseline.swordsman = Math.max(fill('swordsman', 'flank'), Math.ceil(defenders['barbarian-knifeman'] / 2));
-    }
     if (choice.aircraft && village.level >= 20) {
       baseline.bombardier = fill('bombardier', 'air');
       if (defenders['barbarian-dirigible'] || defenders['barbarian-fighter']) baseline.gyrocopter = fill('gyrocopter', 'antiAir');
     }
   }
+  if (village.wallLevel > 0) baseline[choice.siege] = fill(choice.siege, 'artillery');
+  if (swordsmen > 0) baseline.swordsman = Math.max(swordsmen, Math.ceil((defenders['barbarian-knifeman'] ?? 0) / 2));
   // Keep the user's selection and try increasing reserves instead of subtracting units.
   const ammunition = new Set(['ranged', 'artillery', 'air', 'antiAir']);
   for (const scale of [1, 1.5, 2.25, 3.5, 5]) {

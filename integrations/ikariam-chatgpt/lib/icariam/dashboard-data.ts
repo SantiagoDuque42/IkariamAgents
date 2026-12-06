@@ -1,7 +1,7 @@
 import atlas from '../../data/atlas-map.json';
 import inventory from '../../data/atlas-inventory.json';
 import knowledge from '../../data/knowledge.json';
-import { runTool } from './service';
+import { readDashboardLedger, runTool } from './service';
 import type {
   Account, AtlasSummary, City, CityReference, DashboardState, JournalEntry, KnowledgeInfo, LedgerRecord,
   MapIsland, MapPoint, MapResource, OwnIsland,
@@ -92,11 +92,13 @@ export async function loadDashboard(userId: string | null, db: D1Database | unde
     const account = state.accounts.find((row) => row.record_id === requestedId)
       ?? [...state.accounts].sort((a, b) => Number(b.data.server_settings?.server_code === 's74-es') - Number(a.data.server_settings?.server_code === 's74-es'))[0];
     if (!account) return state;
-    const response = await runTool('get_account', { account_id: account.record_id }, userId, db) as { records: LedgerRecord<unknown>[] };
+    const response = await readDashboardLedger(account.record_id, userId, db);
     state.account = response.records.find((record) => record.kind === 'account') as LedgerRecord<Account> ?? account;
     state.cities = (response.records.filter((record) => record.kind === 'city') as LedgerRecord<City>[])
       .sort((a, b) => Number(Boolean(b.data.capital)) - Number(Boolean(a.data.capital)) || (a.data.name ?? '').localeCompare(b.data.name ?? '', 'es'));
     state.entries = response.records.filter((record) => !['city', 'account'].includes(record.kind)) as LedgerRecord<JournalEntry>[];
+    state.entriesLimited = response.limited;
+    state.entryCoverage = response.coverage;
     state.references = state.account.record_id === inventory.accountId ? inventory.cities as Record<string, CityReference> : {};
     state.ownIslands = ownIslands(state.cities, state.entries, state.references);
     state.workbookUrl = state.entries.find((entry) => entry.record_id === 'inventario-excel')?.data.content
