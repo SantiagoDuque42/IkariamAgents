@@ -1,0 +1,30 @@
+{
+  "service_release": "1.46.1",
+  "skill_release_target": "1.46.1",
+  "knowledge_version": "1.0.0",
+  "shared_digest": "397908c696c13986086b76633285379ab6aa832a5fddd25115930b8f83f085c5",
+  "shared_sha256": {
+    "skills/account-ledger/SKILL.md": "6037b024aa97988edd31e3448e41148fcde8546b546fd0b895ce884766393a6f",
+    "skills/operativo-orquestador/references/cierre-turno.md": "0aa180f98729dd3c1bee0bbf61fe62e40007f73d67403e5a2c9b611e00d28b0e",
+    "skills/operativo-orquestador/references/persistencia.md": "244af90b635f790e6f37bfdd820da1420bc9b624120b1dad43d610e36201643c",
+    "skills/operativo-orquestador/scripts/check-turn-continuity.d.mts": "54d69338027b4cd30abb9a7c4ef54667d77d919b5b94047ea7b0c7996102eb7c",
+    "skills/operativo-orquestador/scripts/check-turn-continuity.mjs": "e6d99fbc8548fa1fb47d7155d90c338cac9df8ad65d07105a8af4191f7765967",
+    "skills/operativo-planificacion/references/corte-operativo.md": "1997be241c9a26636d2484d4cbea845d70c9bbbcd35cd96d5b53652e7f65297c",
+    "skills/operativo-planificacion/scripts/plan-operativo.d.mts": "628f67718b96d0796c477efdcdad62c4ba7726e969b750c7df3672d5b3605c0c",
+    "skills/operativo-planificacion/scripts/plan-operativo.mjs": "24f1a6b24967d6f451171cb0ec47a58127bb69e3dfc64d071a791627430ff6ec"
+  },
+  "source": "plugin-src",
+  "packaging": {
+    "site_only": [
+      "app",
+      "components",
+      "lib",
+      "worker"
+    ],
+    "excluded_from_public_example": [
+      "data",
+      "operator credentials",
+      "live ledgers and receipts"
+    ]
+  }
+}
