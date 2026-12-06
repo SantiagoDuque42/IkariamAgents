@@ -294,14 +294,19 @@ function grupo(autorizadas, roles, casillas, factor, unidadPreferida) {
 
 export async function planificarFarmeoBarbaros(pueblo, ficha, {
   catalogo, simularBatalla, taller = {}, capacidad = 500, mercantesReservados = 0, formacion = {},
+  tropasAsignadas, limiteBotin,
 } = {}) {
-  const mercantes = mercantesParaBotin({ materiales: pueblo.materiales, capacidad });
+  const materiales = limiteBotin == null ? pueblo.materiales : Math.min(pueblo.materiales, entero(limiteBotin, 'botín previsto'));
+  const mercantes = mercantesParaBotin({ materiales, capacidad });
   const libres = Math.max(0, ficha.mercantes - entero(mercantesReservados, 'mercantes reservados'));
   const base = { mercantes, libres, faltan: Math.max(0, mercantes.total - libres) };
   if (pueblo.guarnicion.pendientes.length) return { ...base, estado: 'guarnicion_pendiente' };
   if (!Array.isArray(catalogo) || typeof simularBatalla !== 'function') throw new Error('Faltan catálogo y simulador de GENERAL');
 
-  const unidades = indexarUnidades(ficha, catalogo);
+  const inventario = indexarUnidades(ficha, catalogo);
+  const unidades = tropasAsignadas == null ? inventario : inventario.map(unidad => ({
+    ...unidad, disponible: Math.min(unidad.disponible, entero(tropasAsignadas[unidad.id] ?? 0, unidad.nombre)),
+  })).filter(unidad => unidad.disponible > 0);
   const defensa = pueblo.guarnicion.tropas;
   const defensores = catalogo.filter(u => defensa[u.id] > 0);
   if (defensores.length !== Object.keys(defensa).length) return { ...base, estado: 'guarnicion_fuera_del_catalogo' };
@@ -323,6 +328,9 @@ export async function planificarFarmeoBarbaros(pueblo, ficha, {
   }
   const necesitaAire = defensores.some(u => ['antiAir', 'air'].includes(u.role));
   const tieneMuralla = pueblo.guarnicion.muralla > 0;
+  if (lineas.flank.slots > 0 && !unidades.some(u => u.id === 'swordsman')) {
+    return { ...base, estado: 'faltan_espadachines' };
+  }
   const amenazas = suma(Object.values(defensa));
   const probados = new Set();
   const victorias = [];
@@ -335,13 +343,13 @@ export async function planificarFarmeoBarbaros(pueblo, ficha, {
   for (const { factor, pesadaPreferida } of candidatos) {
     const frente = grupo(unidades, rolesDelFrente, lineas.front, factor, pesadaPreferida);
     const disponibles = unidades.map(u => ({ ...u, disponible: u.disponible - (frente[u.id] ?? 0) })).filter(u => u.disponible > 0);
-    const factorFlancos = formacion.llenarFlancos ? Math.max(1, factor) : factor;
+    const factorFlancos = formacion.llenarFlancos === false ? factor : Math.max(1, factor);
     const tropas = {
       ...frente,
-      ...Object.fromEntries(Object.entries(grupo(disponibles, ['flank'], lineas.flank, factorFlancos))
+      ...Object.fromEntries(Object.entries(grupo(disponibles, ['flank'], lineas.flank, factorFlancos, 'swordsman'))
         .map(([id, n]) => [id, (frente[id] ?? 0) + n])),
       ...grupo(disponibles, ['ranged'], lineas.ranged, factor),
-      ...grupo(disponibles, ['artillery'], lineas.artillery, tieneMuralla ? Math.max(1, factor) : factor),
+      ...(tieneMuralla ? grupo(disponibles, ['artillery'], lineas.artillery, Math.max(1, factor)) : {}),
       ...grupo(disponibles, ['air'], lineas.air, factor),
       ...grupo(disponibles, necesitaAire ? ['antiAir'] : [], lineas.antiAir, factor),
     };
@@ -356,7 +364,8 @@ export async function planificarFarmeoBarbaros(pueblo, ficha, {
       if (resultado.winner !== 'attack' || !resultado.sides?.[0]?.remaining
           || resultado.excluded?.some(grupo => Object.keys(grupo).length)) break;
       const bajas = suma(Object.entries(tropas).map(([id, n]) => Math.max(0, n - (resultado.sides[0].remaining[id] ?? 0))));
-      resultados.push({ semilla, rondas: resultado.rounds?.length ?? null, bajas, advertencias: resultado.warnings ?? [] });
+      resultados.push({ semilla, ganador: resultado.winner, rondas: resultado.rounds?.length ?? null,
+        bajas, advertencias: resultado.warnings ?? [] });
     }
     if (resultados.length === 2) victorias.push({ tropas, resultados, bajas: Math.max(...resultados.map(r => r.bajas)) });
   }
@@ -402,8 +411,11 @@ async function rellenarBorrador(tab, pueblo, plan, opciones) {
     }
     const base = await fichaFormulario(tab);
     await comprobarDestino(tab, pueblo, base);
-    const mercantes = mercantesParaBotin({ materiales: pueblo.materiales, peso: base.peso,
+    const mercantes = mercantesParaBotin({ materiales: plan.mercantes.materiales, peso: base.peso,
       porTropas: base.porTropas, capacidad: plan.mercantes.capacidad });
+    if (opciones.maxMercantes != null && mercantes.total > opciones.maxMercantes) {
+      return { ...plan, mercantes, estado: 'reserva_cambiada' };
+    }
     const libres = Math.max(0, base.mercantes - reservados);
     if (mercantes.total > libres) return { ...plan, mercantes, libres, faltan: mercantes.total - libres, estado: 'mercantes_insuficientes' };
     modificadas.push('extraTransporter');
@@ -412,7 +424,7 @@ async function rellenarBorrador(tab, pueblo, plan, opciones) {
     await comprobarDestino(tab, pueblo, ficha);
     const cantidades = new Map(seleccion.map(({ unidad, n }) => [unidad.casilla, n]));
     if (ficha.unidades.some(u => u.cantidad !== (cantidades.get(u.id) ?? 0))
-        || ficha.extra + ficha.porTropas !== mercantes.total || ficha.capacidad < pueblo.materiales
+        || ficha.extra + ficha.porTropas !== mercantes.total || ficha.capacidad < mercantes.materiales
         || ficha.mercantes - reservados < mercantes.total) throw new Error('Ikariam recalculó la carga o la disponibilidad');
     modificadas.length = 0;
     return { ...plan, estado: 'preparado', mercantes, libres, faltan: 0,
@@ -436,12 +448,19 @@ export async function prepararFarmeoBarbaros(tab, opciones = {}) {
     }
     const pueblo = await leerPuebloBarbaro(tab, opciones);
     if (opciones.registrar) await opciones.registrar(pueblo);
+    if ((opciones.nivelEsperado != null && pueblo.nivel !== opciones.nivelEsperado)
+      || (opciones.islaEsperada && pueblo.coords !== opciones.islaEsperada)) {
+      return { estado: 'aldea_cambiada', pueblo };
+    }
     if (!pueblo.atacable) return { estado: pueblo.estado, pueblo };
     const ficha = await abrirFormularioBarbaro(tab, pueblo);
     const plan = await planificarFarmeoBarbaros(pueblo, ficha, opciones);
     const salida = opciones.rellenar !== false && plan.estado === 'planificado'
       ? await rellenarBorrador(tab, pueblo, plan, opciones) : plan;
-    return { ...salida, pueblo };
+    return { ...salida, pueblo, tiemposVisibles: {
+      viaje: salida.viaje ?? ficha.viaje, vuelta: salida.vuelta ?? ficha.vuelta,
+      etapa: salida.estado === 'preparado' ? 'borrador_verificado' : 'formulario_inicial'
+    } };
   } finally {
     PESTAÑAS_EN_USO.delete(tab);
   }
