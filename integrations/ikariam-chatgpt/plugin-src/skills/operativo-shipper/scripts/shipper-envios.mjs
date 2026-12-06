@@ -2,8 +2,8 @@
  * SHIPPER · Envíos entre ciudades propias de Jugador de ejemplo en Atlas (ES).
  *
  * Importar estas funciones en el controlador de ChatGPT Work y pasarles el
- * objeto de pestaña de Ikariam. Usa url, goto, reload, getAXState, click y
- * playwright. Importar el archivo por sí solo no opera el juego.
+ * objeto de pestaña de Ikariam. Usa url, goto, reload y playwright.
+ * Importar el archivo por sí solo no opera el juego.
  *
  * const previsionDestino = { id: proyeccion.id, destinoId: "6002", espacio: huecoSeguroPorMaterial };
  * Usa planificarTurnoMercante para repartir la flota común entre objetivos.
@@ -102,7 +102,7 @@ export function duracionEnSegundos(texto) {
 
 function fechaServidor(texto) {
   const partes = normalizar(texto).match(
-    /^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2}):(\d{2}) (CET|CEST)$/
+    /^(\d{2})\.(\d{2})\.(\d{4}) (\d{1,2}):(\d{2}):(\d{2}) (CET|CEST)$/
   );
   if (!partes) throw new Error("La hora del servidor no está disponible");
   const [, dia, mes, ano, hora, minuto, segundo, zona] = partes;
@@ -164,7 +164,7 @@ async function leerCiudadesPropias(tab, jugadorEsperado) {
       })),
   }));
   if (normalizar(vista.jugador) !== jugador || !vista.ciudades.length) {
-    throw new Error("No se ha identificado la cuenta de " + jugador + " en Atlas");
+    throw new Error("No se ha identificado la cuenta de " + cuenta + " en Atlas");
   }
   return vista.ciudades.map(({ id, titulo }) => ciudadDesdeTitulo(titulo, id));
 }
@@ -202,15 +202,16 @@ async function abrirCiudad(tab, ciudad) {
   }).sort((a, b) => a.posicion - b.posicion);
 }
 
-async function abrirPuerto(tab, muelle) {
-  const arbol = await tab.getAXState({ emit: false, disableDiffing: true });
-  const linea = arbol.split("\n").find(texto =>
-    texto.includes("link Description: Puerto comercial")
-      && texto.match(/\bID: (js_CityPosition\d+Link)\b/)?.[1] === muelle.id
-  );
-  const indice = linea?.match(/^\s*(\d+)\s+link\b/)?.[1];
-  if (indice === undefined) throw new Error("No se ve " + muelle.titulo + " en la vista de ciudad");
-  await tab.click(Number(indice));
+async function abrirPuerto(tab, muelle, ciudad) {
+  const control = tab.playwright.locator("#locations #" + muelle.id + '[title^="Puerto comercial ("]').filter({ visible: true });
+  if (await control.count() !== 1) throw new Error("Puerto visible no inequívoco: " + muelle.titulo);
+  const enlace = new URL(await control.getAttribute("href") ?? "", ATLAS);
+  if (enlace.origin !== ATLAS || enlace.searchParams.get("view") !== "port"
+      || enlace.searchParams.get("cityId") !== ciudad.id
+      || enlace.searchParams.get("position") !== String(muelle.posicion)) {
+    throw new Error("El puerto visible no corresponde a la ciudad y parcela comprobadas");
+  }
+  await control.click({ timeout: ESPERA_MS });
   await tab.playwright.locator("#tabSendTransporter").waitFor({ state: "visible", timeout: ESPERA_MS });
   const vista = await tab.playwright.evaluate(() => {
     const panel = document.querySelector("#tabSendTransporter");
@@ -289,8 +290,8 @@ async function abrirTransporteLateral(tab, ciudades, origen, destino, filaPrevis
   return { tipo: "menu_lateral", filaPrevista, filaConfirmada };
 }
 
-async function abrirTransportePorPuerto(tab, muelle, destino) {
-  const puerto = await abrirPuerto(tab, muelle);
+async function abrirTransportePorPuerto(tab, muelle, origen, destino) {
+  const puerto = await abrirPuerto(tab, muelle, origen);
   const enlace = puerto.destinos.find(item => item.id === "js_cityBoxLink" + destino.id);
   if (normalizar(enlace?.titulo) !== "Transporte a " + destino.nombre
       || destinoDelEnlace(enlace.enlace) !== destino.id) {
@@ -309,7 +310,7 @@ export async function inspeccionarPuertos(tab, { jugador } = {}) {
       const puertos = [];
       for (const [indice, muelle] of muelles.entries()) {
         if (indice > 0) await abrirCiudad(tab, ciudad);
-        const puerto = await abrirPuerto(tab, muelle);
+        const puerto = await abrirPuerto(tab, muelle, ciudad);
         puertos.push({ ...muelle, bienesPorMinuto: puerto.bienesPorMinuto, destinos: puerto.destinos.length });
       }
       resultado.push({ ...ciudad, puertos });
@@ -1128,7 +1129,7 @@ async function preparar(tab, solicitud) {
   if (!muelle) throw new Error("No hay un puerto comercial verificable en la posición elegida");
 
   if (!acceso) {
-    bienesPorMinuto = await abrirTransportePorPuerto(tab, muelle, destino);
+    bienesPorMinuto = await abrirTransportePorPuerto(tab, muelle, origen, destino);
     acceso = { tipo: "puerto_comercial" };
     await tab.playwright.locator(FORMULARIO + " #textfield_wood").waitFor({ state: "visible", timeout: ESPERA_MS });
     inicial = await leerFormulario(tab);
@@ -1237,22 +1238,28 @@ async function mostrarPanelFlota(tab, abrirPanel) {
 export async function leerMovimientosMercantes(tab, { movimientoIds = [], abrirPanel = false, jugador } = {}) {
   if (!Array.isArray(movimientoIds)) throw new TypeError("Indica los IDs de movimiento en una lista");
   const ids = [...new Set(movimientoIds.map(id => identificadorMercante(id, "movimiento", true)))];
+  const cuenta = normalizar(jugador);
+  if (!cuenta) throw new Error("Indica el jugador verificado de la cuenta");
   return conPestana(tab, async () => {
-    await leerCiudadesPropias(tab, jugador);
-    const leerPanel = ids.length > 0 && await mostrarPanelFlota(tab, abrirPanel);
-    return tab.playwright.evaluate(({ ids, leerPanel }) => {
-      const visible = el => Boolean(el?.getClientRects().length && !el.closest('[hidden], [aria-hidden="true"]'));
+    const leer = () => tab.playwright.evaluate(({ ids, servidor, jugador }) => {
+      const visible = el => Boolean(el?.getClientRects().length && !el.closest('[hidden], [aria-hidden="true"]')
+        && (el.checkVisibility?.({ checkVisibilityCSS: true, checkOpacity: true }) ?? true));
       const texto = el => visible(el) ? String(el.innerText ?? "").replace(/\s+/gu, " ").trim() : "";
-      const numero = selector => {
-        const dato = texto(document.querySelector(selector));
+      const perfil = document.querySelector("#avatarPictureSmall")?.parentElement?.querySelector("a[title]");
+      if (location.origin !== servidor || !visible(perfil) || perfil.title?.trim().normalize("NFC") !== jugador) {
+        return null;
+      }
+      const numero = dato => {
         if (!/^(?:\d+|\d{1,3}(?:[ .]\d{3})+)$/u.test(dato)) return null;
         const valor = Number(dato.replace(/[ .]/gu, ""));
         return Number.isSafeInteger(valor) ? valor : null;
       };
-      const libres = numero("#topnaviResources #js_GlobalMenu_freeTransporters");
-      const totales = numero("#topnaviResources #js_GlobalMenu_maxTransporters");
+      const indicador = sufijo => numero(texto(document.querySelector("#topnaviResources #js_GlobalMenu_" + sufijo)));
+      const barra = texto(document.querySelector("#topnaviResources li.transporters")).match(/^([\d. ]+) \(([\d. ]+)\)$/u);
+      const libres = indicador("freeTransporters") ?? numero(barra?.[1] ?? "");
+      const totales = indicador("maxTransporters") ?? numero(barra?.[2] ?? "");
       const reloj = texto(document.querySelector("#servertime")) || null;
-      const panel = leerPanel ? document.querySelector("#merchantNavy") : null;
+      const panel = ids.length ? document.querySelector("#merchantNavy") : null;
       const panelVisible = visible(panel);
       const filas = new Map(ids.map(id => [id, []]));
       if (panelVisible) {
@@ -1285,7 +1292,15 @@ export async function leerMovimientosMercantes(tab, { movimientoIds = [], abrirP
         return { movimientoId, estado: "desconocido", motivo };
       });
       return { reloj, libres, totales, panelVisible, movimientos };
-    }, { ids, leerPanel });
+    }, { ids, servidor: ATLAS, jugador: cuenta });
+    let corte = await leer();
+    if (!corte) throw new Error("No se ha identificado la cuenta de " + cuenta + " en Atlas");
+    if (ids.length && abrirPanel && !corte.panelVisible) {
+      await mostrarPanelFlota(tab, true);
+      corte = await leer();
+      if (!corte) throw new Error("La sesión de Atlas cambió durante la lectura de la flota");
+    }
+    return corte;
   });
 }
 
@@ -1298,7 +1313,7 @@ export async function seguirEnvio(tab, registro, { abrirPanel = false, jugador }
     if (!registro?.orden?.id || !registro?.tiempos?.llegadaEstimada) {
       throw new Error("Indica un borrador o un recibo de SHIPPER");
     }
-    await leerCiudadesPropias(tab, registro.orden.jugador ?? jugador);
+    await leerCiudadesPropias(tab, jugador);
     if (!(await mostrarPanelFlota(tab, abrirPanel))) {
       return {
         id: registro.orden.id,
