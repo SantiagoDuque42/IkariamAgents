@@ -16,7 +16,19 @@ Leer los contratos `observation_batch` y `snapshot` en [contratos comunes](../op
 
 Recibir de ORQUESTRADOR el lote original y las actualizaciones de ancla que devolvió SIMULADOR. Conciliarlas con los registros vigentes y sus revisiones. Incluir en el corte, con fechas propias, las islas de las ciudades propias, los hechos de GENERAL, el Santuario por deidad y la ruta de INVESTIGATOR. Los contratos de [SIMULADOR](../operativo-simulador/references/estado-paralelo.md) describen las rutas de campo que alimentan el cálculo.
 
+
+## Conciliar el inventario de MAYOR
+
+Vincular el lote original a su [acuse](../operativo-mayor/references/entregas.md) y confirmar ESTADO tras releer la revisión y los campos persistidos. Si el dato ya existe con fecha posterior, conservarlo y apuntar esa revisión como evidencia de conciliación. Una lectura incidental fechada usa este mismo recorrido.
+
+- Trabajar con los campos `buildings.<clave>` y `building_positions.<clave>` de `city:<id>`. Vincular cada copia a la parcela verificada para esa ciudad. Para mantener las claves históricas, recuperar primero las posiciones conocidas del inventario de MAYOR, el inventario de Edificios o el historial con evidencia inequívoca. Si una copia preexistente carece de posición verificada, conciliar el vínculo antes de sustituir su clave. Conservar las claves para copias nuevas que resuelva el lector cuando la parcela esté acreditada. Un único rótulo de tipo puede corresponder a varios depósitos o puertos.
+- Agrupar los campos aceptados por su hora de observación y persistir cada grupo mediante `save_city` con su fecha, fuente y revisión recién leída. Enviar `buildings` como mapa parcial de niveles y guardar `stocks`, `capacity` y `protected` por material. Una lectura de un panel parcial no borra el inventario previo. Ante indicios de traslado, demolición o copias en conflicto, conservar la evidencia fechada para conciliación. Una ausencia en pantalla y un nivel objetivo en la cola quedan pendientes de comprobar como cambios efectivos.
+- Conservar las posiciones y la cobertura en el lote original para SIMULADOR. Para que la próxima lectura reencuentre las mismas claves, guardar las posiciones verificadas también en una nota `ops-mayor-city-inventory-<id>` por ciudad mediante `save_entry` con control de revisión. Conservar cuenta, mundo, ciudad, enlace al lote, posiciones por clave y evidencia y fecha por parcela. Mantener por separado la fecha y cobertura de la última visita y la referencia al último corte completo. Adjuntar las revisiones del inventario y la nota al corte común cuando se utilicen.
+- La capacidad total y el tramo asegurado contra robo conservan sus propios valores, fechas y fuentes por material. El nivel de un depósito o almacén aporta una observación al inventario. Para reanclar capacidad o protección se requiere el valor correspondiente de la interfaz. Una lectura de edificio sin saldos actualiza solo ese edificio y su parcela.
+
 Para acciones afectadas por relaciones diplomáticas, proyectar la nota de DIPLOMAT en `entities.diplomacy`, conservar su revisión y entregar solo sus efectos estructurados. Aplicar el [canal operativo](../operativo-diplomat/references/canal-operativo.md) para cuenta, mundo y alcance.
+
+Publicar el contexto del [catálogo informativo](../operativo-diplomat-drive/references/catalogo-informativo.md) fuera del corte de planificación cuando el modo sea `information_only` o no esté indicado. Incorporar `entities.alliance_drive` únicamente si el modo verificado es `planning` y el usuario lo ha autorizado. El inventario propio se calcula con evidencia de la cuenta.
 
 Entregar el mismo `snapshot_id` a todos los asesores. Mantener proyecciones y escenarios derivados en propuestas, nunca como nuevos inventarios. Si cambia una revisión material para el plan, invalidar el snapshot dependiente y pedir una nueva deliberación.
 
