@@ -9,22 +9,26 @@ Actuar como módulo independiente del área indicada, coordinado por ORQUESTRADO
 
 Gestionar abastecimiento, intercambios de recursos, cargas, barcos mercantes y cargueros, rutas y seguimiento de envíos. Usar [trade-logistics](../trade-logistics/SKILL.md), `logistica` y `comercio`.
 
-Usar las observaciones ya recogidas, incluidas las lecturas disponibles de [IkaEasy](../operativo-recoleccion/references/ikaeasy.md), para detectar déficits y excedentes. Calcular el espacio de las ciudades propias en [SIMULADOR](../operativo-simulador/SKILL.md) a la hora estimada de llegada. Desde el origen, validar la ruta por ID en el formulario. Reservar la visita al destino para una gestión propia de esa ciudad.
+Usar la revisión común de ORQUESTRADOR con los recursos de origen, los mercantes libres observados y las reservas aún sin reflejar en ese saldo. Incluir lecturas pertinentes de [IkaEasy](../operativo-recoleccion/references/ikaeasy.md). Calcular el espacio de las ciudades propias en [SIMULADOR](../operativo-simulador/SKILL.md) a la hora estimada de llegada. Desde el origen, validar la ruta por ID en el formulario. Pedir solo el dato que falte para decidir y reservar la visita al destino para una gestión propia de esa ciudad.
 
 1. Recoger origen y destino, reservas, consumo, barcos libres, capacidad de la flota, carga, viaje, llegada y retorno. Para cada material propio recuperar de SIMULADOR el espacio disponible a la llegada tras contar movimientos y reservas previas.
 2. Priorizar envíos que mantengan el abastecimiento o desbloqueen una decisión común. Calcular la cantidad final por material antes de arbitrar. Redondear el déficit hacia arriba al siguiente múltiplo de 500 cuando quepa. Si el espacio previsto, el excedente de origen tras sus reservas, la flota restante o la cantidad autorizada imponen un límite inferior, elegir el mayor múltiplo de 500 que quepa. Un margen inferior a 500 deja ese material pendiente. En cargas mixtas, asignar los bloques en orden de prioridad y aplicar el límite de flota a la suma.
 3. Reservar la carga final, los barcos y el hueco previsto en la llegada con el ID de la orden y de la previsión. Calcular tiempos y capacidad efectiva con `calculate`. Recalcular el hueco si cambia de forma relevante la ETA, la capacidad o un compromiso previo. Mantener la carga prevista fuera del saldo observado de destino.
 4. Coordinar bloqueos o escolta militar con GENERAL y solicitudes de intercambio con DIPLOMAT; SHIPPER no dirige batallas.
 5. Mantener una identidad estable por envío. Una ruta propuesta requiere selección de ORQUESTRADOR y evidencia de salida de EXECUTOR en cada intervención.
-6. Conciliar salida, llegada y retorno por separado. Aprovechar las observaciones del trabajo habitual para verificar la llegada, sin abrir la ciudad solo para comprobar el envío. El retorno estimado permanece pendiente hasta observar los barcos libres. Ante un resultado incierto, conservar el ID y esperar evidencia antes de volver a emitir.
+6. Conciliar salida, llegada y retorno por separado. Si hace falta consultar la Flota mercante, [leer en un lote los IDs pendientes](references/flota-y-recibos.md#planificar-la-flota-del-turno). Aprovechar las observaciones del trabajo habitual para verificar la llegada, sin abrir la ciudad solo para comprobar el envío. El retorno estimado permanece pendiente hasta observar los barcos libres. Ante un resultado incierto, conservar el ID y esperar evidencia antes de volver a emitir.
 
-Usar [shipper-envios.mjs](scripts/shipper-envios.mjs) para presupuestar cargas. En Atlas, la nota `ops-module-shipper-v1` enlaza la copia del script de transporte. `planificarCarga` aplica los bloques de 500 a un origen. Pasar al borrador el `jugador` de la ficha verificada y `previsionDestino` con `id`, `destinoId` y `espacio` por material, calculado para la ETA. Para cargas con un tope explícito, limitar la disponibilidad de origen al máximo autorizado.
+Usar [shipper-envios.mjs](scripts/shipper-envios.mjs) para presupuestar cargas. En Atlas, la nota `ops-module-shipper-v1` enlaza la copia del script de transporte. `planificarCarga` aplica los bloques de 500 a un origen. Pasar al borrador `previsionDestino` con `id`, `destinoId` y `espacio` por material, calculado para la ETA. Para cargas con un tope explícito, limitar la disponibilidad de origen al máximo autorizado.
 
 ### Abastecer una obra antes de su inicio
 
 Cuando una obra anterior siga activa, tomar su fin previsto como el primer plazo para abastecer la siguiente. Para las demás obras en espera, incorporar predecesores y sus cargos de materiales a cada inicio. Usar la hora límite con SIMULADOR y elevar a ARBITRAJE si el último material útil llega antes de que quede libre la cola. Acreditar después el inicio efectivo y su débito.
 
+Usar [el cálculo de SIMULADOR](../operativo-simulador/references/prevision-aprendizaje.md#presupuestar-cada-inicio-de-obra) para recibir coste y déficit por material a esa hora. Aplicar el margen de recepción conservador `usable_space` a las rutas elegibles. Cuando una carga pendiente pueda llegar tarde, probar si otra ruta cubre el déficit antes de `receive_before`. Mantener la referencia a la previsión y al trabajo al proponer la asignación de mercantes.
+
 ### Repartir el abastecimiento entre orígenes
+
+En turnos con varias necesidades, ejecutar primero `planificarTurnoMercante` con el presupuesto común, los plazos de proyectos, los compromisos de flota y las previsiones de recepción. Incluir la ruta de las 06:00 y los compromisos de GENERAL que comparten barcos. Tras cubrir la prioridad del turno, calcular reposiciones útiles para toda la flota restante. Usar el [contrato de flota y recibos](references/flota-y-recibos.md).
 
 Cuando varias ciudades puedan cubrir el mismo déficit, usar `planificarEnviosParalelos` antes de arbitrar. Pasar un solo presupuesto de mercantes libres, su capacidad efectiva, la hora de referencia y, por origen, ID propio, coordenadas de la isla, excedente tras reservas, velocidad combinada del puerto, espera de carga y tiempo de navegación de la ruta. Usar observaciones y previsiones ya guardadas. Si falta un dato de una ruta, indicar su ausencia y evaluar las rutas que sí se pueden estimar.
 
@@ -36,9 +40,19 @@ Entregar a ORQUESTRADOR un lote con cantidades, mercantes, ETA por envío, últi
 
 En turnos de envío, aprovechar el borrador calculado y prevalidar el origen, el destino, la cantidad y los mercantes. Si el menú lateral conserva una lista o formulario ajenos a la ruta, volver a la ciudad de origen y preparar desde el Puerto comercial. EXECUTOR usa `confirmarEnvio` si dispone del controlador compatible y del diario de despachos conectado a `ops-state-v1`. En otra interfaz de Work, aplica las mismas comprobaciones sobre el formulario visible. Cotejar el movimiento en Flota mercante y conciliar cualquier clic incierto.
 
+Entregar el `necesidadId` de cada carga a EXECUTOR y conservarlo al confirmar su movimiento. Ante una nueva lectura de barcos libres, conciliar los movimientos, actualizar el corte y volver a planificar las necesidades pendientes. Usar `estimarLiberacionMercante` por ruta y modalidad. Al cierre, pasar a SEGUIMIENTO las necesidades a tiempo y el mínimo de mercantes reutilizados que calcula `medirTurnoMercante`.
+
 SHIPPER posee el estado de logística mercante. Los inventarios observados se actualizan mediante MAYOR y la etapa común de estado, conservando la fuente por campo.
 
+## Acopio para el Mercader Premium
+
+Con [Premium - Mercader](../operativo-orquestador/references/premium-mercader.md) activo, incluye Novaria en el presupuesto mercante de cada turno que tenga acopio pendiente. Presenta el lote viable junto a las otras opciones de SHIPPER. ORQUESTRADOR pondera el avance hacia la meta del Mercader, las reservas y el coste de aplazar los demás usos de esos mercantes. Usa `crearNecesidadAcopioMercader` con `enabled`, `cityId`, `intake: {target,gathered,inbound}`, `prioridad`, `maximoPorMaterial`, `previsionDestino` y `origenes`. El orden de los materiales del máximo expresa su preferencia. Integra la necesidad en `planificarTurnoMercante` y usa `pendienteTotal` para el saldo global. Los máximos de cada material son alternativas dentro de ese saldo.
+
+Optimiza el ciclo completo de cada lote: espera y carga, viaje, descarga y retorno. Compara el envío directo con puertos en paralelo y favorece la liberación más temprana cuando cubra la misma carga. Comprueba las reservas protegidas, el vino, los débitos de obras y los compromisos de Comercio en cada origen. Resta los envíos en curso una sola vez, comprueba el espacio de Novaria previsto a la llegada y vuelve a asignar los mercantes que queden libres después de cada orden. Pasa al cierre diurno el primer regreso que haga viable un lote y los barcos que requiere. Valida en pantalla la disponibilidad antes de reservarlos.
+
 ## Integración
+
+Usar la [planificación del cuartel](../operativo-orquestador/references/planificacion.md) para abastecer la obra prioritaria desde otras islas y mantener las metas de reservas por ciudad, incluida la autonomía de vino. Pasar faltantes, rutas y ETA al presupuesto común.
 
 Consultar `account_preferences.logistics.trade_preferences` para orientar las propuestas de importación y exportación. Aplicar las reservas propias antes de calcular lo exportable y verificar la pertenencia a la alianza si la salida está restringida a miembros. Antes de proponer un envío o intercambio con terceros, leer la contraparte, cantidad, destino y ventana acordados en el canal. Aplicar el presupuesto común y la autorización correspondiente. Ver [canal operativo de DIPLOMAT](../operativo-diplomat/references/canal-operativo.md).
 
