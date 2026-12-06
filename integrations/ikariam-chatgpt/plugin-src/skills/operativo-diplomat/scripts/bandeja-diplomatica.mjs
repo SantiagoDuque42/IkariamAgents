@@ -7,6 +7,7 @@ import { calcularCupo } from '../../operativo-diplomat-cultural/scripts/tratados
 const REGISTRO = 'ops-diplomat-bandeja-v1';
 const CULTURAL = 'oferta_cultural';
 const REABIERTOS = new Set(['failed_no_effect', 'cancelled_without_effect']);
+const BANDEJAS = ['recibidos', 'enviados'];
 
 const texto = value => typeof value === 'string' ? value.trim() : '';
 const clave = value => texto(value).normalize('NFC').toLocaleLowerCase('es');
@@ -41,8 +42,11 @@ function normalizarMensaje(fila, direccion) {
   };
 }
 
-export async function leerBandejaDiplomatica(vista, alcance, { modo = 'turno' } = {}) {
+export async function leerBandejaDiplomatica(vista, alcance, { modo = 'turno', direcciones = BANDEJAS } = {}) {
   if (!['turno', 'consulta'].includes(modo)) throw new Error('El modo de lectura debe ser turno o consulta');
+  if (!Array.isArray(direcciones) || !direcciones.length || direcciones.some(direccion => !BANDEJAS.includes(direccion))) {
+    throw new Error('Indica las bandejas Recibidos o Enviados que se necesitan');
+  }
   await verificarSesion(vista, alcance);
   const aviso = await vista.leerAvisoDiplomatico();
   const observado = aviso?.visible === true && texto(aviso.source_ref) && fecha(aviso.observed_at);
@@ -53,7 +57,7 @@ export async function leerBandejaDiplomatica(vista, alcance, { modo = 'turno' } 
 
   await vista.abrirDiplomatico();
   const bandejas = {};
-  for (const direccion of ['recibidos', 'enviados']) {
+  for (const direccion of new Set(direcciones)) {
     // Cada adaptador identifica la pestaña en la interfaz vigente y conserva cobertura.
     let pagina;
     try {
