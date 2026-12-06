@@ -186,6 +186,56 @@ export async function leerInventarioMilitar(vista, { cuenta, catalogo, registrar
   return inventario;
 }
 
+function cambiosDeUnidades(actuales, anteriores) {
+  return Object.fromEntries(Object.entries(actuales).filter(([id, cantidad]) => cantidad !== anteriores?.[id]));
+}
+
+function resumirSeccion(actual, anterior) {
+  const { observed_at, cobertura, ciudadesPendientes, referencia } = actual;
+  const base_observed_at = anterior?.observed_at ?? null;
+  const resumen = { observed_at, base_observed_at, cobertura, referencia, ciudadesPendientes };
+  if (anterior && Date.parse(observed_at) <= Date.parse(base_observed_at)) {
+    return { ...resumen, estado: 'revisar_fecha_del_corte' };
+  }
+  const ciudadesPrevias = new Map((anterior?.ciudades ?? []).map(ciudad => [ciudad.id, ciudad]));
+  const desplieguesPrevios = new Map((anterior?.despliegues ?? []).map(fila => [fila.referencia, fila]));
+  const desplieguesLeidos = new Set(actual.despliegues.map(fila => fila.referencia));
+  const ciudades = actual.ciudades.flatMap(ciudad => {
+    const previa = ciudadesPrevias.get(ciudad.id);
+    const unidades = cambiosDeUnidades(ciudad.unidades, previa?.unidades);
+    if (previa?.completa === ciudad.completa && !Object.keys(unidades).length) return [];
+    return [{ id: ciudad.id, completa: ciudad.completa, unidades }];
+  });
+  const despliegues = actual.despliegues.flatMap(fila => {
+    const previa = desplieguesPrevios.get(fila.referencia);
+    const unidades = cambiosDeUnidades(fila.unidades, previa?.unidades);
+    if (previa?.estado === fila.estado && previa.lugar === fila.lugar && previa.completa === fila.completa
+        && !Object.keys(unidades).length) return [];
+    return [{ ...fila, unidades }];
+  });
+  return {
+    ...resumen,
+    ciudades_leidas: actual.ciudades.map(ciudad => ciudad.id),
+    ciudades,
+    despliegues,
+    despliegues_por_conciliar: [...desplieguesPrevios.keys()].filter(id => !desplieguesLeidos.has(id)),
+    incidencias: actual.incidencias.length,
+  };
+}
+
+export function resumirInventarioMilitar(inventario, anterior) {
+  const { account_id, servidor, jugador, fuente, secciones } = inventario;
+  const base = anterior && anterior.account_id === account_id && anterior.servidor === servidor
+    && anterior.jugador === jugador ? anterior.secciones : null;
+  return {
+    account_id, servidor, jugador, fuente,
+    secciones: Object.fromEntries(Object.entries(secciones).map(([modo, actual]) => {
+      const previa = base?.[modo];
+      return [modo, resumirSeccion(actual, Number.isFinite(Date.parse(previa?.observed_at)) ? previa : null)];
+    })),
+  };
+}
+
 function celdasDeUnidades(nombres, cantidades, omitir = () => false) {
   return nombres.flatMap((nombre, i) => omitir(i) || filaDeTotales(nombre.texto) ? [] : [{
     id: nombre.unidadId, nombre: nombre.texto, etiquetas: nombre.etiquetas, cantidad: cantidades[i]?.texto,
@@ -225,15 +275,15 @@ export function crearVistaInventarioMilitar(tab, controles) {
     return localizador;
   };
   return {
-    async leerCuenta() {
-      const datos = await pagina.evaluate(selector => ({
+    leerCuenta() {
+      return pagina.evaluate(selector => ({
+        servidor: location.origin,
         jugador: document.querySelector('#avatarPictureSmall')?.parentElement?.querySelector('a[title]')?.title,
         ciudades: [...document.querySelectorAll(selector)].map(nodo => {
           const enlace = nodo.querySelector('a');
           return { id: nodo.getAttribute('selectvalue'), nombre: enlace?.title || enlace?.innerText };
         }),
       }), CIUDADES_PROPIAS);
-      return { servidor: new URL(await tab.url()).origin, ...datos };
     },
     async abrirInventario() {
       const mas = await visibleUnico(await controles.masConsejeroMilitar(tab));
@@ -244,16 +294,18 @@ export function crearVistaInventarioMilitar(tab, controles) {
       const seccion = await controles.seccion(tab, modo);
       if (!seccion?.tabla) return seccion;
       const tabla = await visibleUnico(seccion.tabla);
-      const cuadricula = await tabla.evaluate(elemento => [...elemento.rows].filter(fila => fila.getClientRects().length)
-        .map(fila => [...fila.cells].filter(celda => celda.getClientRects().length).map(celda => {
+      const cuadricula = await tabla.evaluate((elemento, encabezado) => [...elemento.rows].filter(fila => fila.getClientRects().length)
+        .map((fila, i) => [...fila.cells].filter(celda => celda.getClientRects().length).map((celda, j) => {
+          const datos = { texto: celda.innerText.trim(), combinada: celda.colSpan !== 1 || celda.rowSpan !== 1 };
+          if (i !== encabezado && j !== 0) return datos;
           const enlaces = [...celda.querySelectorAll('a[href*="cityId="]')];
           const ids = new Set(enlaces.map(enlace => new URL(enlace.href).searchParams.get('cityId')).filter(Boolean));
           const etiquetas = [...celda.querySelectorAll('[title], img[alt], [aria-label]')]
             .flatMap(nodo => ['title', 'alt', 'aria-label'].map(atributo => nodo.getAttribute(atributo))).filter(Boolean);
-          return { texto: celda.innerText.trim(), etiquetas: [...etiquetas, celda.title].filter(Boolean),
+          return { ...datos, etiquetas: [...etiquetas, celda.title].filter(Boolean),
             ciudadId: celda.getAttribute('data-city-id') ?? (ids.size === 1 ? [...ids][0] : null),
-            unidadId: celda.getAttribute('data-unit-id'), combinada: celda.colSpan !== 1 || celda.rowSpan !== 1 };
-        })));
+            unidadId: celda.getAttribute('data-unit-id') };
+        })), seccion.encabezado ?? 0);
       const { tabla: _, ...contexto } = seccion;
       return { ...contexto, filas: leerCuadricula(cuadricula, contexto) };
     },
