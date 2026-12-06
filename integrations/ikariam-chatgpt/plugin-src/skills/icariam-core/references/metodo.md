@@ -20,4 +20,4 @@ Ejemplos: «audita mi cuenta», «prioriza estas ciudades», «prepara la próxi
 - [Oro y finanzas](https://ikariam.fandom.com/wiki/Gold)
 - [Satisfacción](https://ikariam.fandom.com/wiki/Happiness)
 - [Corrupción](https://ikariam.fandom.com/wiki/Corruption)
-- [Almacén](https://ikariam.fandom.com/wiki/Building%3AWarehouse)
+- [Depósito](https://ikariam.fandom.com/wiki/Building%3AWarehouse)

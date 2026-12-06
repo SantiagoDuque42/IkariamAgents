@@ -1,20 +1,21 @@
 /**
- * SHIPPER · Envíos entre ciudades propias en Atlas (ES).
+ * SHIPPER · Envíos entre ciudades propias de Jugador de ejemplo en Atlas (ES).
  *
  * Importar estas funciones en el controlador de ChatGPT Work y pasarles el
  * objeto de pestaña de Ikariam. Usa url, goto, reload, getAXState, click y
  * playwright. Importar el archivo por sí solo no opera el juego.
  *
- * const previsionDestino = { id: proyeccion.id, destinoId: "1002", espacio: huecoSeguroPorMaterial };
- * Para varios orígenes, usa planificarEnviosParalelos antes de arbitrar.
+ * const previsionDestino = { id: proyeccion.id, destinoId: "6002", espacio: huecoSeguroPorMaterial };
+ * Usa planificarTurnoMercante para repartir la flota común entre objetivos.
+ * planificarEnviosParalelos sigue disponible para un solo destino.
  * const carga = planificarCarga({ madera: 11397 }, {
  *   disponibleOrigen: { madera: 25000 }, espacioDestino: previsionDestino.espacio, capacidadFlota: 11500,
  * });
  * const plan = await prepararEnvio(tab, {
  *   id: "orden-001",
  *   jugador: ficha.player_name,
- *   origen: "1001",
- *   destino: "1002",
+ *   origen: "6001",
+ *   destino: "6002",
  *   recursos: carga.recursos,
  *   previsionDestino,
  *   maxMercantes: 23
@@ -57,6 +58,10 @@ const CAMPOS = Object.freeze({
   marmol: "marble",
   cristal: "glass",
   azufre: "sulfur",
+});
+const RECURSOS_POR_CAMPO = Object.freeze({
+  ...Object.fromEntries(Object.entries(CAMPOS).map(([recurso, campo]) => [campo, recurso])),
+  crystal: "cristal",
 });
 const SELECTOR_PUERTOS = 'a[id^="js_CityPosition"][title^="Puerto comercial ("]';
 const LANZADOR_TRANSPORTE = "ul.menu_slots > li.transportLauncher";
@@ -319,7 +324,8 @@ function normalizarRecursos(valores, etiqueta, admitirFracciones = false) {
   }
   const cantidades = {};
   for (const [nombre, cantidad] of Object.entries(valores)) {
-    const recurso = nombre === "mármol" ? "marmol" : nombre;
+    const recurso = nombre === "mármol" ? "marmol"
+      : (Object.hasOwn(RECURSOS_POR_CAMPO, nombre) ? RECURSOS_POR_CAMPO[nombre] : nombre);
     const unidades = admitirFracciones && typeof cantidad === "number" ? Math.floor(cantidad) : cantidad;
     if (!Object.hasOwn(CAMPOS, recurso) || Object.hasOwn(cantidades, recurso)
         || !Number.isSafeInteger(unidades) || unidades < 0) {
@@ -356,7 +362,7 @@ export function planificarCarga(solicitud, { disponibleOrigen, espacioDestino, c
 }
 
 function segundosDeRuta(valor, etiqueta) {
-  if (!Number.isSafeInteger(valor) || valor < 0) throw new Error("Indica " + etiqueta + " en segundos");
+  if (!Number.isSafeInteger(valor) || valor < 0) throw new Error("Indica " + etiqueta + " como entero no negativo");
   return valor;
 }
 
@@ -380,15 +386,34 @@ function normalizarOrigenes(origenes, destinoId) {
     if (!Number.isFinite(origen.bienesPorMinuto) || origen.bienesPorMinuto <= 0) {
       throw new Error("Indica la velocidad combinada del puerto de " + id);
     }
+    const viajeSegundos = segundosDeRuta(origen.viajeSegundos, "el viaje desde " + id);
+    const trasLlegada = segundosDeRuta(origen.liberacion?.segundos ?? viajeSegundos, "la disponibilidad de " + id);
+    const conservador = segundosDeRuta(
+      origen.liberacion?.conservadorSegundos ?? Math.max(viajeSegundos, trasLlegada), "el margen de flota de " + id
+    );
+    if (conservador < trasLlegada) throw new Error("El margen de flota de " + id + " es inferior a la estimación");
     return {
       id,
       isla: isla.split(":").map(Number).join(":"),
       bienesPorMinuto: origen.bienesPorMinuto,
-      viajeSegundos: segundosDeRuta(origen.viajeSegundos, "el viaje desde " + id),
+      viajeSegundos,
+      trasLlegada,
+      conservador,
+      fuenteLiberacion: origen.liberacion?.fuente ?? "referencia de viaje",
       esperaSegundos: segundosDeRuta(origen.esperaSegundos ?? 0, "la espera de " + id),
       disponibleOrigen: normalizarRecursos(origen.disponibleOrigen, "excedente de " + id, true),
     };
   }).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function cabeEnHitos(rutas, candidata, barcos, liberacion, hitos) {
+  return hitos.every(hito => {
+    const ocupados = rutas.reduce((total, ruta) => {
+      if (ruta === candidata) return total + (liberacion >= hito.segundos ? barcos : 0);
+      return total + (ruta.liberacionConservadora >= hito.segundos ? ruta.mercantes : 0);
+    }, 0);
+    return ocupados <= hito.maxOcupados;
+  });
 }
 
 function asignarRutas(origenes, objetivos, contexto, pesos) {
@@ -396,9 +421,10 @@ function asignarRutas(origenes, objetivos, contexto, pesos) {
   const porIsla = new Map();
   const cubierto = {};
   let mercantes = 0;
+  let totalAsignado = 0;
   for (const [material, objetivo] of Object.entries(objetivos)) {
     let cantidad = 0;
-    while (cantidad < objetivo) {
+    while (cantidad < objetivo && totalAsignado + BLOQUE_CARGA <= contexto.cargaObjetivo) {
       let mejor;
       for (const ruta of rutas) {
         const saldo = (ruta.disponibleOrigen[material] ?? 0) - (ruta.recursos[material] ?? 0) - BLOQUE_CARGA;
@@ -410,19 +436,24 @@ function asignarRutas(origenes, objetivos, contexto, pesos) {
         const cargaSegundos = Math.ceil(60 * total / ruta.bienesPorMinuto);
         const llegada = Math.max(contexto.desde, ruta.esperaSegundos + cargaSegundos + ruta.viajeSegundos);
         if (llegada > contexto.hasta) continue;
+        const liberacion = llegada + ruta.trasLlegada;
+        const liberacionConservadora = llegada + ruta.conservador;
+        if (!cabeEnHitos(rutas, ruta, barcos, liberacionConservadora, contexto.hitos)) continue;
         const concentracion = ((porIsla.get(ruta.isla) ?? 0) + BLOQUE_CARGA) / contexto.cargaObjetivo;
         const presionStock = objetivo / (objetivo + saldo);
-        const coste = llegada + pesos.isla * concentracion + pesos.excedente * presionStock;
+        const coste = llegada + pesos.isla * concentracion + pesos.excedente * presionStock
+          + pesos.ocupacion * liberacion;
         if (!mejor || coste < mejor.coste || (coste === mejor.coste && adicionales < mejor.adicionales)) {
-          mejor = { ruta, total, barcos, adicionales, cargaSegundos, llegada, coste };
+          mejor = { ruta, total, barcos, adicionales, cargaSegundos, llegada, liberacion, liberacionConservadora, coste };
         }
       }
       if (!mejor) break;
-      const { ruta, total, barcos, adicionales, cargaSegundos, llegada } = mejor;
+      const { ruta, total, barcos, adicionales, cargaSegundos, llegada, liberacion, liberacionConservadora } = mejor;
       ruta.recursos[material] = (ruta.recursos[material] ?? 0) + BLOQUE_CARGA;
-      Object.assign(ruta, { total, mercantes: barcos, cargaSegundos, llegada });
+      Object.assign(ruta, { total, mercantes: barcos, cargaSegundos, llegada, liberacion, liberacionConservadora });
       porIsla.set(ruta.isla, (porIsla.get(ruta.isla) ?? 0) + BLOQUE_CARGA);
       cantidad += BLOQUE_CARGA;
+      totalAsignado += BLOQUE_CARGA;
       mercantes += adicionales;
     }
     if (cantidad) cubierto[material] = cantidad;
@@ -430,7 +461,8 @@ function asignarRutas(origenes, objetivos, contexto, pesos) {
   const activas = rutas.filter(ruta => ruta.total > 0);
   const total = activas.reduce((suma, ruta) => suma + ruta.total, 0);
   const ultima = activas.reduce((maxima, ruta) => Math.max(maxima, ruta.llegada), 0);
-  return { activas, cubierto, total, ultima, mercantes, porIsla };
+  const mercanteSegundos = activas.reduce((suma, ruta) => suma + ruta.mercantes * ruta.liberacion, 0);
+  return { activas, cubierto, total, ultima, mercantes, porIsla, mercanteSegundos };
 }
 
 function costeDelPlan(plan, objetivos, pesos) {
@@ -446,7 +478,7 @@ function costeDelPlan(plan, objetivos, pesos) {
   }
   const concentracion = [...plan.porIsla.values()]
     .reduce((suma, cantidad) => suma + (cantidad / plan.total) ** 2, 0);
-  return ultimaPonderada + pesos.isla * concentracion;
+  return ultimaPonderada + pesos.isla * concentracion + pesos.ocupacion * plan.mercanteSegundos / plan.mercantes;
 }
 
 /**
@@ -460,10 +492,11 @@ function costeDelPlan(plan, objetivos, pesos) {
  * esperaSegundos?, disponibleOrigen }. disponibleOrigen descuenta reservas
  * y aplica los límites autorizados para esa ciudad. Los pesos se expresan
  * en segundos y la propuesta debe pasar después por el arbitraje común.
+ * Un objetivoTotal limita un acopio que admite varios materiales alternativos.
  */
 export function planificarEnviosParalelos(solicitud, {
   origenes, previsionDestino, salida, mercantesLibres, capacidadPorMercante,
-  maximoAutorizado, pesos: { excedente = 180, isla = 120 } = {},
+  maximoAutorizado, objetivoTotal, hitosFlota = [], pesos: { excedente = 180, isla = 120, ocupacion = 0 } = {},
 } = {}) {
   const pedido = normalizarRecursos(solicitud, "la solicitud");
   const prevision = normalizarPrevision(previsionDestino, {});
@@ -477,8 +510,8 @@ export function planificarEnviosParalelos(solicitud, {
   if (!Number.isSafeInteger(mercantesLibres) || mercantesLibres < 0
       || !Number.isSafeInteger(capacidadPorMercante) || capacidadPorMercante < 1
       || !Number.isSafeInteger(capacidad)) throw new Error("Indica la flota común disponible y su capacidad efectiva");
-  if (![excedente, isla].every(peso => Number.isFinite(peso) && peso >= 0)) {
-    throw new Error("Los pesos de excedente e isla son segundos no negativos");
+  if (![excedente, isla, ocupacion].every(peso => Number.isFinite(peso) && peso >= 0)) {
+    throw new Error("Los pesos de planificación deben ser no negativos");
   }
   const limites = maximoAutorizado === undefined ? {}
     : normalizarRecursos(maximoAutorizado, "los máximos autorizados");
@@ -486,17 +519,25 @@ export function planificarEnviosParalelos(solicitud, {
     const margen = Math.min(prevision.espacio[recurso] ?? 0, limites[recurso] ?? capacidad, capacidad);
     return [recurso, BLOQUE_CARGA * Math.min(Math.ceil(cantidad / BLOQUE_CARGA), Math.floor(margen / BLOQUE_CARGA))];
   }));
-  const cargaObjetivo = Math.min(capacidad, Object.values(objetivos).reduce((suma, n) => suma + n, 0));
-  const contexto = { mercantesLibres, capacidadPorMercante, cargaObjetivo, desde, hasta };
-  const pesos = { excedente, isla };
-  const sinPesos = { excedente: 0, isla: 0 };
+  const topeConjunto = objetivoTotal === undefined ? capacidad
+    : Math.ceil(segundosDeRuta(objetivoTotal, "el faltante de acopio") / BLOQUE_CARGA) * BLOQUE_CARGA;
+  const cargaObjetivo = Math.min(capacidad, topeConjunto, Object.values(objetivos).reduce((suma, n) => suma + n, 0));
+  const hitos = hitosFlota.map(hito => ({
+    segundos: segundosDeRuta(hito.segundos, "el hito de flota"),
+    maxOcupados: segundosDeRuta(hito.maxOcupados, "el máximo de mercantes ocupados en el hito"),
+  }));
+  const contexto = { mercantesLibres, capacidadPorMercante, cargaObjetivo, desde, hasta, hitos };
+  const pesos = { excedente, isla, ocupacion };
+  const sinPesos = { excedente: 0, isla: 0, ocupacion: 0 };
   const comparar = (a, b) => {
+    if (objetivoTotal !== undefined && a.total !== b.total) return b.total - a.total;
     for (const material of Object.keys(pedido)) {
       const diferencia = (b.cubierto[material] ?? 0) - (a.cubierto[material] ?? 0);
       if (diferencia) return diferencia;
     }
     return costeDelPlan(a, objetivos, pesos) - costeDelPlan(b, objetivos, pesos)
-      || a.ultima - b.ultima || a.mercantes - b.mercantes || a.activas.length - b.activas.length;
+      || a.ultima - b.ultima || a.mercanteSegundos - b.mercanteSegundos
+      || a.mercantes - b.mercantes || a.activas.length - b.activas.length;
   };
   const directo = rutas.map(ruta => asignarRutas([ruta], objetivos, contexto, sinPesos))
     .sort(comparar)[0];
@@ -521,6 +562,7 @@ export function planificarEnviosParalelos(solicitud, {
     total: plan.total,
     mercantes: plan.mercantes,
     mercantesSinAsignar: mercantesLibres - plan.mercantes,
+    mercanteMinutosEstimados: plan.mercanteSegundos / 60,
     llegadaUltimoEnvioEstimada: plan.total ? iso(plan.ultima) : null,
     llegadaCompletaEstimada: plan.total && !Object.keys(pendientes).length ? iso(plan.ultima) : null,
     envios: plan.activas.map(ruta => ({
@@ -534,12 +576,16 @@ export function planificarEnviosParalelos(solicitud, {
       viajeSegundos: ruta.viajeSegundos,
       salidaEstimada: iso(ruta.llegada - ruta.cargaSegundos - ruta.viajeSegundos),
       llegadaEstimada: iso(ruta.llegada),
+      liberacionEstimada: iso(ruta.liberacion),
+      liberacionConservadora: iso(ruta.liberacionConservadora),
+      fuenteLiberacion: ruta.fuenteLiberacion,
     })),
     comparacionOrigenUnico: directo?.total ? {
       origen: directo.activas[0].id,
       recursos: directo.cubierto,
       llegadaEstimada: iso(directo.ultima),
       diferenciaSegundos: mismaCarga ? directo.ultima - plan.ultima : null,
+      mercanteMinutosEstimados: directo.mercanteSegundos / 60,
     } : null,
   };
 }
@@ -556,6 +602,365 @@ function normalizarPrevision(prevision, recursos) {
     }
   }
   return { ...prevision, espacio };
+}
+
+function identificadorMercante(valor, etiqueta, numerico = false) {
+  const id = normalizar(valor);
+  if (!(numerico ? /^\d+$/ : /^[a-z0-9][a-z0-9_.-]*$/i).test(id)) {
+    throw new Error("Indica el identificador de " + etiqueta);
+  }
+  return id;
+}
+
+function mismoAmbito(a, b) {
+  return a.cuentaId === b.cuentaId && a.mundo === b.mundo;
+}
+
+function cargoMercante(recursos) {
+  const cantidades = normalizarRecursos(recursos ?? {}, "la carga observada");
+  return Object.fromEntries(Object.keys(CAMPOS).filter(recurso => cantidades[recurso] > 0)
+    .map(recurso => [recurso, cantidades[recurso]]));
+}
+
+function intervaloMercante(hito) {
+  const inicio = instantePlanificado(hito.hora, "la hora del movimiento");
+  return [inicio, inicio + (hito.precision === "minuto" ? 59999 : 0)];
+}
+
+function elegirHito(tipo, anterior, nuevo) {
+  if (!anterior) return nuevo;
+  const [a, aFin] = intervaloMercante(anterior);
+  const [b, bFin] = intervaloMercante(nuevo);
+  if (tipo === "salida") return b < a ? nuevo : anterior;
+  if (tipo === "liberacion" && (anterior.precision === "cota" || nuevo.precision === "cota")) {
+    if (anterior.precision === nuevo.precision) return b < a ? nuevo : anterior;
+    const [cota, preciso] = anterior.precision === "cota" ? [a, nuevo] : [b, anterior];
+    if (intervaloMercante(preciso)[0] > cota) throw new Error("La liberación contradice una lectura anterior de Flota");
+    return intervaloMercante(preciso)[1] <= cota ? preciso : (anterior.precision === "cota" ? anterior : nuevo);
+  }
+  if (a > bFin || b > aFin) throw new Error("Horas incompatibles para " + tipo);
+  return bFin - b < aFin - a ? nuevo : anterior;
+}
+
+/**
+ * Reduce evidencia observada a un recibo por movimiento. Los efectos tienen
+ * claves estables para que ESTADO y SIMULADOR puedan aplicarlos una sola vez.
+ */
+export function conciliarMovimientoMercante(contexto, observaciones = []) {
+  const recibo = {
+    ...contexto,
+    cuentaId: identificadorMercante(contexto.cuentaId, "la cuenta"),
+    mundo: identificadorMercante(contexto.mundo, "el servidor"),
+    origenId: identificadorMercante(contexto.origenId, "la ciudad de origen", true),
+    destinoId: identificadorMercante(contexto.destinoId, "el destino", contexto.modalidad !== "expedicion"),
+    recursos: cargoMercante(contexto.recursos),
+    mercantes: segundosDeRuta(contexto.mercantes, "el número de mercantes del movimiento"),
+    hitos: { ...contexto.hitos },
+  };
+  if (!["propio", "ruta_comercial", "intercambio", "expedicion"].includes(recibo.modalidad)
+      || !recibo.mercantes || (!Object.keys(recibo.recursos).length && recibo.modalidad !== "expedicion")) {
+    throw new Error("Indica modalidad, carga y mercantes del movimiento");
+  }
+  if (recibo.movimientoId !== undefined) {
+    recibo.movimientoId = identificadorMercante(recibo.movimientoId, "el movimiento", true);
+  }
+  const tipos = ["salida", "llegada", "liberacion"];
+  for (const evento of [...observaciones].sort((a, b) => tipos.indexOf(a.tipo) - tipos.indexOf(b.tipo))) {
+    const { tipo } = evento;
+    const id = identificadorMercante(evento.movimientoId, "el movimiento observado", true);
+    if (!tipos.includes(tipo) || !mismoAmbito(recibo, evento)
+        || (recibo.movimientoId && recibo.movimientoId !== id)) {
+      throw new Error("La observación pertenece a otro movimiento o ámbito");
+    }
+    if (!recibo.movimientoId && (tipo !== "salida" || !recibo.ordenId || recibo.ordenId !== evento.ordenId)) {
+      throw new Error("Falta vincular la orden con el ID de movimiento observado en la salida");
+    }
+    if (tipo !== "liberacion" && (String(evento.origenId) !== recibo.origenId
+        || String(evento.destinoId) !== recibo.destinoId
+        || (recibo.coordenadasDestino && evento.coordenadasDestino
+            && recibo.coordenadasDestino !== evento.coordenadasDestino)
+        || JSON.stringify(cargoMercante(evento.recursos)) !== JSON.stringify(recibo.recursos))) {
+      throw new Error("Origen, destino o carga incompatibles con el movimiento");
+    }
+    if ((tipo === "salida" || tipo === "liberacion") && evento.mercantes !== recibo.mercantes) {
+      throw new Error("La flota observada no acredita todos los mercantes de ese movimiento");
+    }
+    const fuentes = tipo === "llegada" ? ["noticias_ciudad", "flota_mercante"] : ["flota_mercante"];
+    if (!fuentes.includes(evento.fuente)) {
+      throw new Error(tipo === "llegada"
+        ? "La llegada necesita evidencia de Noticias o de Flota mercante"
+        : "La " + tipo + " necesita evidencia de Flota mercante");
+    }
+    const evidenciaId = normalizar(evento.evidenciaId);
+    const precision = evento.precision ?? (tipo === "liberacion" ? "cota" : "segundo");
+    const instante = instantePlanificado(evento.hora, tipo);
+    if (!evidenciaId || !["segundo", "minuto", ...(tipo === "liberacion" ? ["cota"] : [])].includes(precision)
+        || (precision === "minuto" && instante % 60000 !== 0)) {
+      throw new Error("Registra la referencia y la precisión real de la observación");
+    }
+    recibo.movimientoId = id;
+    const hito = { hora: new Date(instante).toISOString(), precision, evidenciaId, fuente: evento.fuente };
+    recibo.hitos[tipo] = elegirHito(tipo, recibo.hitos[tipo], hito);
+  }
+  const { salida, llegada, liberacion } = recibo.hitos;
+  if (salida && ((llegada && intervaloMercante(salida)[0] > intervaloMercante(llegada)[1])
+      || (liberacion && intervaloMercante(salida)[0] > intervaloMercante(liberacion)[1]))) {
+    throw new Error("La salida observada es posterior al resultado");
+  }
+  if (llegada && liberacion && intervaloMercante(llegada)[0] > intervaloMercante(liberacion)[1]) {
+    throw new Error("La liberación observada es anterior a la entrega");
+  }
+  recibo.registroId = recibo.movimientoId ? "transporte-" + recibo.movimientoId : null;
+  recibo.estado = llegada && liberacion ? "conciliado" : (recibo.movimientoId ? "en_seguimiento" : "sin_movimiento");
+  const efectos = recibo.movimientoId ? tipos.filter(tipo => recibo.hitos[tipo]).map(tipo => ({
+    id: [recibo.mundo, recibo.cuentaId, recibo.movimientoId, tipo].join(":"),
+    tipo,
+    ...recibo.hitos[tipo],
+    ...(tipo === "liberacion" ? { mercantes: recibo.mercantes } : {
+      origenId: recibo.origenId, destinoId: recibo.destinoId, recursos: recibo.recursos,
+    }),
+  })) : [];
+  const medir = (hito, previa) => {
+    if (!hito || previa === undefined) return null;
+    const [primero, ultimo] = intervaloMercante(hito);
+    const prevista = instantePlanificado(previa, "la previsión inicial");
+    const hastaSegundos = Math.ceil((ultimo - prevista) / 1000);
+    return { desdeSegundos: hito.precision === "cota" ? null : Math.floor((primero - prevista) / 1000), hastaSegundos };
+  };
+  return {
+    recibo, efectos,
+    contraste: {
+      llegada: medir(llegada, recibo.llegadaPrevista),
+      liberacion: medir(liberacion, recibo.liberacionPrevista),
+    },
+  };
+}
+
+/** Da un tiempo operativo y una cota observada por ruta y modalidad. */
+export function estimarLiberacionMercante(ruta, registros = []) {
+  const referencia = segundosDeRuta(ruta.referenciaSegundos, "la referencia de liberación");
+  const muestras = new Map();
+  for (const recibo of registros) {
+    if (!mismoAmbito(ruta, recibo) || ruta.modalidad !== recibo.modalidad
+        || String(ruta.origenId) !== recibo.origenId || String(ruta.destinoId) !== recibo.destinoId
+        || !recibo.movimientoId || !recibo.hitos?.llegada || !recibo.hitos?.liberacion) continue;
+    const [llegada, finLlegada] = intervaloMercante(recibo.hitos.llegada);
+    const [liberacion, finLiberacion] = intervaloMercante(recibo.hitos.liberacion);
+    if (finLiberacion < llegada) continue;
+    const cota = recibo.hitos.liberacion.precision === "cota";
+    const maximo = Math.ceil((finLiberacion - llegada) / 1000);
+    const minimo = cota ? 0 : Math.max(0, Math.floor((liberacion - finLlegada) / 1000));
+    const previo = muestras.get(recibo.movimientoId);
+    if (!previo || maximo - minimo < previo.maximo - previo.minimo) {
+      muestras.set(recibo.movimientoId, { movimientoId: recibo.movimientoId, minimo, maximo, cota });
+    }
+  }
+  const medidos = [...muestras.values()];
+  const comparables = medidos.filter(muestra => !muestra.cota || muestra.maximo <= referencia);
+  const candidatoSegundos = comparables.length ? Math.max(...comparables.map(muestra => muestra.maximo)) : null;
+  const regla = ruta.reglaActiva;
+  const segundos = regla?.id ? segundosDeRuta(regla.segundos, "el valor de la regla vigente de liberación") : referencia;
+  const conservadorSegundos = Math.max(segundos, ...medidos.map(muestra => muestra.minimo));
+  return {
+    segundos, conservadorSegundos, candidatoSegundos,
+    fuente: regla?.id ?? "referencia de ruta",
+    muestras: medidos,
+  };
+}
+
+function descontarMateriales(saldo, comprometido = {}) {
+  return Object.fromEntries(Object.entries(saldo).map(([recurso, cantidad]) =>
+    [recurso, Math.max(0, cantidad - (comprometido[recurso] ?? 0))]));
+}
+
+function sumarMateriales(porCiudad, ciudad, recursos) {
+  const suma = porCiudad.get(ciudad) ?? {};
+  for (const [recurso, cantidad] of Object.entries(recursos)) {
+    suma[recurso] = (suma[recurso] ?? 0) + cantidad;
+  }
+  porCiudad.set(ciudad, suma);
+}
+
+/**
+ * Convierte un corte de acopio en una necesidad del presupuesto común.
+ * El saldo en tránsito debe estar deduplicado por movimiento antes de sumar.
+ */
+export function crearNecesidadAcopioMercader({
+  enabled, cityId, intake, prioridad, maximoPorMaterial, previsionDestino, origenes,
+} = {}) {
+  if (enabled !== true) return null;
+  const objetivo = segundosDeRuta(intake?.target, "la meta de acopio");
+  const saldo = segundosDeRuta(intake?.gathered, "el saldo utilizable de acopio");
+  const entrante = segundosDeRuta(intake?.inbound, "el acopio en tránsito");
+  const faltante = Math.max(0, objetivo - saldo - entrante);
+  if (faltante === 0) return null;
+
+  const id = identificadorMercante(cityId, "la ciudad del Mercader");
+  const prevision = normalizarPrevision(previsionDestino, {});
+  if (prevision.destinoId !== id) throw new Error("La previsión de recepción pertenece a otra ciudad");
+  const limites = normalizarRecursos(maximoPorMaterial, "el máximo de acopio por material");
+  const solicitud = Object.fromEntries(Object.entries(limites)
+    .filter(([, cantidad]) => cantidad >= BLOQUE_CARGA)
+    .map(([material, cantidad]) => [material, Math.min(cantidad, faltante)]));
+  return {
+    id: "acopio-mercader-" + id,
+    prioridad,
+    solicitud,
+    objetivoTotal: faltante,
+    maximoAutorizado: limites,
+    origenes,
+    previsionDestino: prevision,
+    pesos: { ocupacion: 0.6 },
+  };
+}
+
+/**
+ * Presupuesta una tanda desde el mismo corte observado. Cada necesidad es
+ * incremental, el menor número de prioridad gana y luego gana el plazo.
+ * Los hitos de flota son compromisos acumulados en cada hora del horizonte.
+ */
+export function planificarTurnoMercante({
+  cuentaId, mundo, salida, mercantesLibres, capacidadPorMercante, necesidades = [],
+  compromisosFlota = [], recibos = [], pesos = {},
+} = {}) {
+  identificadorMercante(cuentaId, "la cuenta");
+  identificadorMercante(mundo, "el servidor");
+  const inicio = instantePlanificado(salida, "el corte de flota");
+  segundosDeRuta(mercantesLibres, "los mercantes libres del corte");
+  if (!Number.isSafeInteger(capacidadPorMercante) || capacidadPorMercante < 1) {
+    throw new Error("Indica la capacidad efectiva por mercante");
+  }
+  const hitos = compromisosFlota.map(hito => ({
+    id: identificadorMercante(hito.id, "el compromiso de flota"),
+    hora: instantePlanificado(hito.hora, "la hora del compromiso"),
+    requiere: segundosDeRuta(hito.mercantes, "los mercantes del compromiso"),
+    disponibles: segundosDeRuta(hito.disponiblesSinLote ?? mercantesLibres, "la flota prevista sin el lote"),
+  }));
+  if (new Set(hitos.map(hito => hito.hora)).size !== hitos.length || hitos.some(hito => hito.hora < inicio)) {
+    throw new Error("Proporciona un presupuesto acumulado por hito de flota vigente");
+  }
+  const agenda = necesidades.map(item => ({
+    ...item,
+    id: identificadorMercante(item.id, "la necesidad"),
+    prioridad: segundosDeRuta(item.prioridad, "la prioridad de la necesidad"),
+    solicitud: normalizarRecursos(item.solicitud, "la necesidad"),
+    plazo: item.plazo ? instantePlanificado(item.plazo, "el plazo útil") : Infinity,
+  })).sort((a, b) => a.prioridad - b.prioridad || a.plazo - b.plazo || a.id.localeCompare(b.id));
+  if (new Set(agenda.map(item => item.id)).size !== agenda.length) throw new Error("Hay necesidades repetidas");
+  const despachos = [];
+  const planNecesidades = [];
+  const salidas = new Map();
+  const entradas = new Map();
+  const puertoListo = new Map();
+  const revisar = new Set();
+  let restantes = mercantesLibres;
+  const ocupadosEn = hora => despachos.reduce((total, envio) => total
+    + (Date.parse(envio.liberacionConservadora) >= hora ? envio.maxMercantes : 0), 0);
+
+  for (const item of agenda) {
+    const { destinoId, espacio, ...prevision } = normalizarPrevision(item.previsionDestino, {});
+    const hasta = Math.min(instantePlanificado(prevision.hastaEta, "el fin de la previsión"), item.plazo);
+    const desde = prevision.desdeEta === undefined ? inicio : instantePlanificado(prevision.desdeEta, "el inicio de la previsión");
+    const objetivo = {
+      id: item.id, destinoId, solicitud: item.solicitud, prioridad: item.prioridad,
+      plazo: Number.isFinite(item.plazo) ? new Date(item.plazo).toISOString() : null,
+    };
+    const resumenPendiente = recursos => item.objetivoTotal === undefined ? {} : {
+      objetivoTotal: item.objetivoTotal,
+      pendienteTotal: Math.max(0, item.objetivoTotal - Object.values(recursos).reduce((total, cantidad) => total + cantidad, 0)),
+    };
+    if (hasta < Math.max(inicio, desde)) {
+      planNecesidades.push({ ...objetivo, pendientes: item.solicitud, ...resumenPendiente({}), motivo: "fuera_de_plazo" });
+      continue;
+    }
+    const previsionDestino = {
+      ...prevision, destinoId, hastaEta: new Date(hasta).toISOString(),
+      espacio: descontarMateriales(espacio, entradas.get(destinoId)),
+    };
+    const origenes = item.origenes.map(origen => ({
+      ...origen,
+      esperaSegundos: Math.max(origen.esperaSegundos ?? 0, puertoListo.get(String(origen.id)) ?? 0),
+      disponibleOrigen: descontarMateriales(
+        normalizarRecursos(origen.disponibleOrigen, "excedente de origen", true), salidas.get(String(origen.id))
+      ),
+      liberacion: estimarLiberacionMercante({
+        cuentaId, mundo, modalidad: "propio", origenId: origen.id, destinoId,
+        referenciaSegundos: origen.referenciaLiberacionSegundos ?? origen.viajeSegundos,
+        reglaActiva: origen.reglaLiberacionActiva,
+      }, recibos),
+    }));
+    const lote = planificarEnviosParalelos(item.solicitud, {
+      origenes, previsionDestino, salida, mercantesLibres: restantes, capacidadPorMercante,
+      maximoAutorizado: item.maximoAutorizado, objetivoTotal: item.objetivoTotal,
+      pesos: { ocupacion: 0.15, ...pesos, ...item.pesos },
+      hitosFlota: hitos.map(hito => ({
+        segundos: Math.floor((hito.hora - inicio) / 1000),
+        maxOcupados: Math.max(0, hito.disponibles - hito.requiere - ocupadosEn(hito.hora)),
+      })),
+    });
+    restantes -= lote.mercantes;
+    sumarMateriales(entradas, destinoId, lote.recursos);
+    for (const envio of lote.envios) {
+      sumarMateriales(salidas, envio.origen, envio.recursos);
+      puertoListo.set(envio.origen, (Date.parse(envio.llegadaEstimada) - inicio) / 1000 - envio.viajeSegundos);
+      const { candidatoSegundos, segundos } = origenes.find(origen => String(origen.id) === envio.origen).liberacion;
+      const revisarEn = new Date(Date.parse(envio.llegadaEstimada) + (candidatoSegundos ?? segundos) * 1000).toISOString();
+      revisar.add(revisarEn);
+      despachos.push({ ...envio, necesidadId: item.id, previsionDestino, revisarFlotaEn: revisarEn });
+    }
+    const { envios, ...resumen } = lote;
+    planNecesidades.push({ ...objetivo, ...resumen, ...resumenPendiente(lote.recursos) });
+  }
+  return {
+    cuentaId, mundo, salida,
+    mercantesLibres, mercantesAsignados: mercantesLibres - restantes, mercantesSinAsignar: restantes,
+    envios: despachos, necesidades: planNecesidades,
+    revisionesFlotaSugeridas: [...revisar].sort(),
+    compromisosFlota: hitos.map(hito => ({
+      id: hito.id, hora: new Date(hito.hora).toISOString(),
+      mercantesRequeridos: hito.requiere,
+      margenPrevisto: hito.disponibles - hito.requiere - ocupadosEn(hito.hora),
+    })),
+  };
+}
+
+/** Compara entregas probadas con plazos y acota la reutilización observada. */
+export function medirTurnoMercante(plan, {
+  recibos = [], cierre, mercantesIniciales, mercantesFinales, altasMercantes = 0,
+} = {}) {
+  const inicio = instantePlanificado(plan.salida, "la apertura del turno");
+  const fin = instantePlanificado(cierre, "el cierre del turno");
+  if (fin < inicio) throw new Error("El cierre precede a la apertura del turno");
+  for (const cifra of [mercantesIniciales, mercantesFinales, altasMercantes]) {
+    segundosDeRuta(cifra, "el recuento de mercantes");
+  }
+  const unicos = new Map();
+  for (const recibo of recibos) {
+    if (mismoAmbito(plan, recibo) && recibo.movimientoId) unicos.set(recibo.movimientoId, recibo);
+  }
+  const registros = [...unicos.values()];
+  const mercantesDespachados = registros.filter(recibo => {
+    const hora = Date.parse(recibo.hitos?.salida?.hora);
+    return hora >= inicio && hora <= fin;
+  }).reduce((suma, recibo) => suma + recibo.mercantes, 0);
+  const necesidades = plan.necesidades.filter(item => item.plazo).map(item => {
+    const plazo = Math.min(Date.parse(item.plazo), fin);
+    const material = new Map();
+    for (const recibo of registros) {
+      if (recibo.necesidadId === item.id && recibo.destinoId === item.destinoId && recibo.hitos?.llegada
+          && intervaloMercante(recibo.hitos.llegada)[1] <= plazo) sumarMateriales(material, item.destinoId, recibo.recursos);
+    }
+    const entregado = material.get(item.destinoId) ?? {};
+    const faltante = descontarMateriales(item.solicitud, entregado);
+    const cubiertaATiempo = Object.values(faltante).every(n => !n);
+    return { id: item.id, plazo: item.plazo, entregado, faltante, cubiertaATiempo, plazoVencido: Date.parse(item.plazo) <= fin };
+  });
+  return {
+    mercantesIniciales, mercantesFinales, mercantesDespachados,
+    mercantesReutilizadosMinimo: Math.max(0, mercantesDespachados - mercantesIniciales - altasMercantes),
+    necesidadesCubiertasATiempo: necesidades.filter(item => item.cubiertaATiempo).length,
+    necesidadesConPlazo: necesidades.length, necesidades,
+  };
 }
 
 function comprobarVentanaRecepcion(prevision, llegadaEstimada) {
@@ -752,6 +1157,7 @@ async function preparar(tab, solicitud) {
       destino: destino.id,
       recursos: orden.recursos,
       previsionDestino: orden.previsionDestino,
+      ...(orden.necesidadId === undefined ? {} : { necesidadId: orden.necesidadId }),
       maxMercantes: maximo,
       posicionPuerto: acceso.tipo === "puerto_comercial" ? muelle.posicion : undefined,
     },
@@ -815,6 +1221,74 @@ export async function confirmarEnvio(tab, borrador, { idAutorizado, diario, juga
   });
 }
 
+async function mostrarPanelFlota(tab, abrirPanel) {
+  const panel = tab.playwright.locator("#merchantNavy");
+  if (await panel.isVisible()) return true;
+  if (!abrirPanel) return false;
+  await tab.playwright.locator("#topnaviResources li.transporters a").click({ timeout: ESPERA_MS });
+  await panel.waitFor({ state: "visible", timeout: ESPERA_MS });
+  return true;
+}
+
+/**
+ * Lee de una vez los indicadores y las filas visibles de los movimientos solicitados.
+ * La falta de una fila conserva pendiente su conciliación.
+ */
+export async function leerMovimientosMercantes(tab, { movimientoIds = [], abrirPanel = false, jugador } = {}) {
+  if (!Array.isArray(movimientoIds)) throw new TypeError("Indica los IDs de movimiento en una lista");
+  const ids = [...new Set(movimientoIds.map(id => identificadorMercante(id, "movimiento", true)))];
+  return conPestana(tab, async () => {
+    await leerCiudadesPropias(tab, jugador);
+    const leerPanel = ids.length > 0 && await mostrarPanelFlota(tab, abrirPanel);
+    return tab.playwright.evaluate(({ ids, leerPanel }) => {
+      const visible = el => Boolean(el?.getClientRects().length && !el.closest('[hidden], [aria-hidden="true"]'));
+      const texto = el => visible(el) ? String(el.innerText ?? "").replace(/\s+/gu, " ").trim() : "";
+      const numero = selector => {
+        const dato = texto(document.querySelector(selector));
+        if (!/^(?:\d+|\d{1,3}(?:[ .]\d{3})+)$/u.test(dato)) return null;
+        const valor = Number(dato.replace(/[ .]/gu, ""));
+        return Number.isSafeInteger(valor) ? valor : null;
+      };
+      const libres = numero("#topnaviResources #js_GlobalMenu_freeTransporters");
+      const totales = numero("#topnaviResources #js_GlobalMenu_maxTransporters");
+      const reloj = texto(document.querySelector("#servertime")) || null;
+      const panel = leerPanel ? document.querySelector("#merchantNavy") : null;
+      const panelVisible = visible(panel);
+      const filas = new Map(ids.map(id => [id, []]));
+      if (panelVisible) {
+        for (const fila of [...panel.querySelectorAll("tr")].filter(visible)) {
+          const candidatos = [fila.getAttribute("data-movement-id"), fila.getAttribute("data-transport-id")];
+          for (const enlace of [...fila.querySelectorAll("a[href]")].filter(visible)) {
+            if (enlace.closest("tr") !== fila) continue;
+            const href = enlace.getAttribute("href");
+            try {
+              const url = new URL(href, location.href);
+              if (url.origin === location.origin) {
+                candidatos.push(...url.searchParams.getAll("movementId"), ...url.searchParams.getAll("transportId"));
+              }
+            } catch {
+              // Un enlace sin URL interpretable no identifica un movimiento.
+            }
+          }
+          const identificados = [...new Set(candidatos.filter(id => id && /^\d+$/u.test(id)))];
+          for (const id of identificados.filter(id => filas.has(id))) {
+            filas.get(id).push(identificados.length === 1 ? [...fila.cells].map(texto).filter(Boolean) : null);
+          }
+        }
+      }
+      const movimientos = ids.map(movimientoId => {
+        const candidatas = filas.get(movimientoId);
+        if (candidatas.length === 1 && candidatas[0]?.length) {
+          return { movimientoId, estado: "fila_visible", celdas: candidatas[0] };
+        }
+        const motivo = !panelVisible ? "panel_no_visible" : candidatas.length ? "fila_no_inequivoca" : "id_no_visible";
+        return { movimientoId, estado: "desconocido", motivo };
+      });
+      return { reloj, libres, totales, panelVisible, movimientos };
+    }, { ids, leerPanel });
+  });
+}
+
 /**
  * Consulta Flota mercante y separa la predicción de la evidencia disponible.
  * Una ETA vencida o una fila con los mismos nombres no certifican la entrega.
@@ -825,18 +1299,13 @@ export async function seguirEnvio(tab, registro, { abrirPanel = false, jugador }
       throw new Error("Indica un borrador o un recibo de SHIPPER");
     }
     await leerCiudadesPropias(tab, registro.orden.jugador ?? jugador);
-    const panel = tab.playwright.locator("#merchantNavy");
-    if (!(await panel.isVisible())) {
-      if (!abrirPanel) {
-        return {
-          id: registro.orden.id,
-          estadoRegistrado: registro.estado,
-          llegadaEstimada: registro.tiempos.llegadaEstimada,
-          informeDeFlota: null,
-        };
-      }
-      await tab.playwright.locator("#topnaviResources li.transporters a").click({ timeout: ESPERA_MS });
-      await panel.waitFor({ state: "visible", timeout: ESPERA_MS });
+    if (!(await mostrarPanelFlota(tab, abrirPanel))) {
+      return {
+        id: registro.orden.id,
+        estadoRegistrado: registro.estado,
+        llegadaEstimada: registro.tiempos.llegadaEstimada,
+        informeDeFlota: null,
+      };
     }
     const vista = await tab.playwright.evaluate(() => {
       const panel = document.querySelector("#merchantNavy");

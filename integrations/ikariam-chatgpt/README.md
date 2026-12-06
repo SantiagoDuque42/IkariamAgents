@@ -1,11 +1,11 @@
-# Ikariam para ChatGPT · 1.19.0
+# Ikariam para ChatGPT · 1.47.0
 
-Código del cuartel de mando y módulos del plugin 1.19.0. Todos los módulos incorporan investigación, evidencia, validación y medición; ver [arquitectura de aprendizaje](../../docs/LEARNING.md).
+Código del cuartel de mando y módulos del plugin 1.47.0. Todos los módulos incorporan investigación, evidencia, validación y medición; ver [arquitectura de aprendizaje](../../docs/LEARNING.md).
 
 - `app/`, `components/ikariam/`: interfaz, mapa, ciudades, otros jugadores y planificador.
 - `lib/icariam/`: registro de cuenta, motor de cálculo y simulador terrestre y naval.
 - `plugin-src/`: ORQUESTRADOR, SPY, DIPLOMAT, GENERAL, INVESTIGATOR, SHIPPER y WORLDLORD, MAYOR, contratos y control de ciclos.
-- `data/`: conocimiento y catálogo de combate; los tres archivos Atlas contienen ejemplos ficticios o vacíos para esta copia pública.
+- `data/`: conocimiento y catálogo de combate; los archivos de Atlas y WORLDLORD contienen ejemplos ficticios o vacíos para esta copia pública.
 - `scripts/cierre_turno_atlas.mjs`: calcula el próximo turno a partir del cierre y los hitos de trabajo. Recibe JSON por entrada estándar y devuelve la programación propuesta, sin modificar tareas.
 - `tests/`: pruebas del motor, servicio, combate y contratos operativos.
 
@@ -16,7 +16,6 @@ Los alias, identificadores y coordenadas de la cuenta se cargan desde su configu
 Comprobaciones locales:
 
 ```sh
-node --test tests/engine.test.mjs tests/combat.test.mjs tests/dashboard.test.mjs
 node scripts/check-icariam.mjs
 python -m unittest discover -s tests -p '*_test.py'
 ```

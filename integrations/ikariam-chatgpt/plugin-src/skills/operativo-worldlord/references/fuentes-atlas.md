@@ -16,7 +16,7 @@ En una extracción nueva, empieza por la primera fuente disponible para el dato 
 
 - En IkaTracker, abre el mapa de Atlas España y pulsa la isla de las coordenadas pendientes. La tarjeta pública muestra los nombres de las ciudades, sus niveles y su agrupación por jugador. Comprueba que el listado coincida con las plazas ocupadas que declara esa misma tarjeta. Guarda el denominador de la fuente, ya que el tratamiento de la plaza prémium puede variar. Si el panel de servidores solo muestra la antigüedad relativa, guarda ese texto junto a la hora de consulta.
 - En IkaDatos, busca por coordenadas. La ficha puntual puede aportar estados de ciudad y registros que faltan en otra vista. Si hay diferencias de ocupación o faltan campos, compara las fichas. El 27/11/2026, IkaTracker enumeró 12 ciudades en 1:59 e IkaDatos enumeró 15. Conserva la procedencia de ambas lecturas y los homónimos observados.
-- En IkaLogs, elige **by city**, rellena X e Y y pulsa **Find**. Si aparece **Not found**, registra la consulta como cobertura insuficiente para esa isla. Una respuesta vacía deja pendiente el dato de habitantes.
+- En IkaLogs, elige **by city**, rellena X e Y y pulsa **Find**. Si aparece **Not found**, registra la consulta como cobertura insuficiente para esa isla. Las consultas del 27/11/2026 a 1:13 y 18:30 en Atlas España devolvieron ese mensaje. Una respuesta vacía deja pendiente el dato de habitantes.
 - Reserva la ficha de puntuaciones para un origen que identifique al jugador, la categoría y la fecha del dato. El listado de ciudades de una tarjeta acredita los campos visibles de esa isla.
 
 ## Continuar sin perder el avance

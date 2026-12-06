@@ -58,7 +58,43 @@ function tipoDetalle(etiqueta, familia) {
   return "Otro elemento";
 }
 
-function desglosarNoticias(filas, ciudadesPropias = [], evidenciaPorClave = new Map()) {
+const clavesBotin = new Map([
+  ["Madera", "wood"], ["Vino", "wine"], ["Mármol", "marble"],
+  ["Cristal", "crystal"], ["Azufre", "sulfur"], ["Oro", "gold"]
+]);
+
+function retornoBarbaro(fila, idsPorNombre) {
+  const cabecera = fila.asunto.replace(/\s+/gu, " ").trim().match(
+    /^Tu flota que ha saqueado Pueblo de los Bárbaros\s*,?\s+ha regresado a (.+?) y ha traído\s*:/iu
+  );
+  if (!cabecera || !fila.clave) return null;
+  const ciudad = cabecera[1];
+  const visibles = new Set(fila.enlaces.filter(enlace => enlace.texto === ciudad && enlace.ciudad_id)
+    .map(enlace => String(enlace.ciudad_id)));
+  if (fila.lugar === ciudad && fila.ciudad_id) visibles.add(String(fila.ciudad_id));
+  const propias = idsPorNombre.get(ciudad) ?? [];
+  if (visibles.size > 1 || (visibles.size === 1 && propias.length && !propias.includes([...visibles][0]))) return null;
+  const id = [...visibles][0] ?? (propias.length === 1 ? propias[0] : null);
+  if (!id) return null;
+  const cargo = {};
+  const vistos = new Set();
+  let completo = fila.imagenes.length > 0;
+  for (const imagen of fila.imagenes) {
+    const material = clavesBotin.get(imagen.etiqueta);
+    const cantidad = cantidadArchivada(imagen.cantidad_visible ?? "");
+    if (material == null || cantidad == null || vistos.has(material)) {
+      if (material) delete cargo[material];
+      completo = false;
+    } else {
+      cargo[material] = cantidad;
+    }
+    if (material) vistos.add(material);
+  }
+  return { event_id: fila.clave, city_id: id, game_minute: fila.fecha, cargo,
+    cargo_complete: completo, source_ref: `Intendente · Noticias de la ciudad · ${fila.clave}` };
+}
+
+function desglosarNoticias(filas, ciudadesPropias = [], evidenciaPorClave = new Map(), rutaPorClave = new Map()) {
   const ids = new Map(ciudadesPropias.map(({ nombre, id }) => [nombre, String(id)]));
   return filas.flatMap(fila => {
     const [fecha, lugar, categoria, asunto, origen, destino, familia, total, , , detalle, fuente, idLugar, , clave] = fila;
@@ -88,21 +124,34 @@ function desglosarNoticias(filas, ciudadesPropias = [], evidenciaPorClave = new 
       if (cantidad !== null) elementos.push({ etiqueta: "Mercantes adicionales", cantidad, alcance: "Cantidad indicada" });
     }
     const destinoLocal = destino ?? (movimiento === "Bonificación" && /^Tu ciudad ha recibido /u.test(asunto) ? lugar : null);
-    const resolver = nombre => nombre ? ids.get(nombre) ?? (nombre === lugar ? idLugar ?? null : null) : null;
+    const ruta = rutaPorClave.get(clave);
+    const resolver = nombre => nombre ? nombre === lugar && idLugar ? idLugar : ids.get(nombre) ?? null : null;
+    const idOrigen = ruta?.origin_id ?? (ruta ? null : resolver(origen));
+    const idDestino = ruta?.destination_id ?? (ruta ? null : resolver(destinoLocal));
     return elementos.map(({ etiqueta, cantidad, alcance, tipo }, i) => [
       fecha, movimiento, tipo ?? tipoDetalle(etiqueta, familia), etiqueta, cantidad, origen, destinoLocal, lugar,
-      clave, i + 1, resolver(origen), resolver(destinoLocal), fuente, alcance, categoria
+      clave, i + 1, idOrigen, idDestino, fuente, alcance, categoria
     ]);
   });
 }
 
 function prepararFilasNoticias(lectura, ciudadesPropias = []) {
-  if (!["incremental", "completo"].includes(lectura.estado)) {
+  if (!["incremental", "completo", "prefijo_verificado"].includes(lectura.estado)) {
     throw Error("Hace falta una lectura conciliada para preparar filas de escritura.");
   }
   const mejoras = [];
+  const retornosBarbaros = [];
+  const idsPorNombre = new Map();
+  for (const { nombre, id } of ciudadesPropias) {
+    const ids = idsPorNombre.get(nombre) ?? [];
+    if (!ids.includes(String(id))) ids.push(String(id));
+    idsPorNombre.set(nombre, ids);
+  }
   const evidenciaPorClave = new Map();
+  const rutaPorClave = new Map();
   const filas = lectura.filas.map(fila => {
+    const retorno = retornoBarbaro(fila, idsPorNombre);
+    if (retorno) retornosBarbaros.push(retorno);
     const linea = fila.asunto.split("\n")[0].replace(/\s+/gu, " ").trim();
     const aviso = linea.match(/^¡Tu edificio .+ ha sido ampliado al nivel (\d+)!$/u);
     const mencionaEdificio = aviso || /^¡Tu edificio .+ ha sido construido!$/u.test(linea)
@@ -121,23 +170,28 @@ function prepararFilasNoticias(lectura, ciudadesPropias = []) {
       });
     }
 
-    let origen = null;
-    let destino = null;
+    let enlaceOrigen = null;
+    let enlaceDestino = null;
     const [primero, segundo, tercero] = fila.enlaces;
     const detalles = [];
     if (/^(?:Tu flota mercante (?:de|proveniente de)|Tu flota que ha saqueado|Tu flota de .+ ha logrado ocupar|[\d ]+ (?:(?:unidades|barcos de guerra) son trasladad[ao]s desde|barcos de .+ ocupan el puerto de))/u.test(linea)) {
-      origen = primero?.texto ?? null;
-      destino = segundo?.texto ?? null;
+      enlaceOrigen = primero;
+      enlaceDestino = segundo;
     } else if (/ ha trasladado [\d ]+ barcos de guerra de .* al puerto de /u.test(linea)) {
-      origen = segundo?.texto ?? null;
-      destino = tercero?.texto ?? null;
+      enlaceOrigen = segundo;
+      enlaceDestino = tercero;
     } else if (patrimonio) {
-      destino = segundo?.texto ?? null;
+      enlaceDestino = segundo;
       if (primero?.texto) detalles.push(`Patrimonio cultural de ${primero.texto}`);
     } else if (linea.startsWith("La orden para la ruta comercial con destino a ")) {
-      destino = primero?.texto ?? null;
+      enlaceDestino = primero;
     }
 
+    const origen = enlaceOrigen?.texto ?? null;
+    const destino = enlaceDestino?.texto ?? null;
+    if (enlaceOrigen || enlaceDestino) {
+      rutaPorClave.set(fila.clave, { origin_id: enlaceOrigen?.ciudad_id, destination_id: enlaceDestino?.ciudad_id });
+    }
     const items = fila.imagenes.map(img => ({ etiqueta: img.etiqueta, cantidad: numero(img.cantidad_visible) }))
       .filter(img => img.cantidad !== null);
     if (!items.length && fila.imagenes.length) {
@@ -188,7 +242,7 @@ function prepararFilasNoticias(lectura, ciudadesPropias = []) {
       nivel, detalles.join("\n") || null, fuente, fila.ciudad_id, posicion, fila.clave
     ];
   });
-  return { filas, mejoras, detalles: desglosarNoticias(filas, ciudadesPropias, evidenciaPorClave) };
+  return { filas, mejoras, detalles: desglosarNoticias(filas, ciudadesPropias, evidenciaPorClave, rutaPorClave), retornosBarbaros };
 }
 
 export { cabeceraDetalle, desglosarNoticias, prepararFilasNoticias };

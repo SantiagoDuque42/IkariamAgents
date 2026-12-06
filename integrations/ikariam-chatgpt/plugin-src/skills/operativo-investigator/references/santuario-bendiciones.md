@@ -2,8 +2,8 @@
 
 ## Abrir el Santuario
 
-1. Identificar la cuenta y el mundo a partir de la ficha de la cuenta y de la pestaña autenticada de Ikariam en ChatGPT Work. Usar la ciudad sede verificada que figure en su registro.
-2. En el plano de la ciudad, abrir el edificio rotulado **Santuario de los Dioses**. Buscar siempre el rótulo del edificio.
+1. Identificar la cuenta y el mundo a partir de la ficha de la cuenta y de la pestaña autenticada de Ikariam en ChatGPT Work. En Atlas, la ciudad sede comprobada es **Premium [20:31]** (ID 6051).
+2. En el plano de la ciudad, abrir el edificio rotulado **Santuario de los Dioses**. En la visita del 27/11/2026 era de nivel 21 y ocupaba la posición 13. Buscar siempre el rótulo del edificio.
 3. En **Vista general**, leer el **Favor** disponible y el estado de cada dios. En **Venerar**, leer las asignaciones de todas las ciudades en el mismo panel. El triángulo a la derecha de cada fila despliega la fecha de inicio de la veneración, los recursos por bendición y el porcentaje actual.
 
 ## Controles del edificio
@@ -49,7 +49,7 @@ const lectura = await leerSantuario(tab, {
 
 ## Fuentes
 
-- Interfaz en vivo del Santuario en Atlas, versión visible 17.6.1, 27/11/2026.
+- Interfaz en vivo del Santuario de Premium en Atlas, versión visible 17.6.1, 27/11/2026.
 - [Guía de Edificación Imperial V5, sección Santuario](https://forum.ikariam.gameforge.com/forum/thread/110466-gu%C3%ADa-de-edificaci%C3%B3n-imperial-v5-versi%C3%B3n-de-ikariam-14-0-1/?postID=1311565)
 - [Renovación de tres días con 1.000 de Favor donado](https://forum.ikariam.gameforge.com/forum/thread/97635-no-issue-shrine-can-donate-past-maximum-1000-favor/?postID=1171553)
 - [Vellocinos de benevolencia](https://forum.ikariam.gameforge.com/forum/thread/111870-tutorial-santu%C3%A1rio-dos-deuses-2/)

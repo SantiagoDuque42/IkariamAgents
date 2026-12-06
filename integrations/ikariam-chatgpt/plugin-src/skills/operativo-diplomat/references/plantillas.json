@@ -7,7 +7,13 @@
       "text": "¡Hola, {{JUGADOR}}! Soy {{ALIAS}}, de {{ALIANZA}}. ¿Te apetece que hagamos un acuerdo cultural? Si tienes un hueco en el museo, dímelo y te envío la solicitud. ¡Gracias!\n\n{{ALIAS}}"
     },
     {
-      "id": "circular-alianza",
+      "id": "oferta-cultural",
+      "channel": "Ofrecer tratado cultural",
+      "use": "Acompañar la oferta cultural en el juego",
+      "text": "¡Hola, {{JUGADOR}}! Soy {{REMITENTE}}. Te envío una propuesta de tratado cultural. Si tienes un hueco libre en el museo, ¿te apetece aceptarla? ¡Gracias!"
+    },
+    {
+      "id": "circular-EJEMPLO",
       "channel": "Circular de alianza",
       "use": "Coordinar una acción de la alianza",
       "text": "{{ALIANZA}},\n\n{{OBJETIVO}} en {{CIUDAD_O_ISLA}} [{{COORDENADAS}}].\n{{SALIDA_LLEGADA_O_PLAZO}}: {{FECHA_Y_HORA}} ({{ZONA_HORARIA}}).\nQuienes podáis participar, confirmad {{QUÉ_CONFIRMAR}} en este hilo.\n\n— {{ALIAS}} · {{ALIANZA}}"

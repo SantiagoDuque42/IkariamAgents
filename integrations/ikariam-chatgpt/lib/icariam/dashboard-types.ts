@@ -72,7 +72,8 @@ export type AtlasSummary = {
 };
 export type DashboardState = {
   account: LedgerRecord<Account> | null; accounts: LedgerRecord<Account>[]; cities: LedgerRecord<City>[];
-  entries: LedgerRecord<JournalEntry>[]; atlas: AtlasSummary; nearby: MapPoint[]; ownIslands: OwnIsland[];
+  entries: LedgerRecord<JournalEntry>[]; entriesLimited?: boolean;
+  entryCoverage?: { operationalComplete: boolean | null; missing: string[]; historyLimited: boolean; historyReturned: number; historyIncluded: boolean }; atlas: AtlasSummary; nearby: MapPoint[]; ownIslands: OwnIsland[];
   references: Record<string, CityReference>; workbookUrl: string | null; connectionError: boolean;
 };
 export type KnowledgeInfo = {

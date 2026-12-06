@@ -1,0 +1,37 @@
+# Tienda de mercancías
+
+DIPLOMAT lee las ofertas y prepara el precio, la contraparte y el cargamento. SHIPPER calcula los mercantes ordinarios, su capacidad efectiva y las reservas de ciudad. ORQUESTRADOR arbitra con ese presupuesto. EXECUTOR usa la ficha del juego para enviar la misión aprobada. MAYOR y SEGUIMIENTO concilian su liquidación.
+
+## Controles observados en Atlas
+
+En **Ciudad comercial [20:31]**, seleccionar la ciudad propia 6052 y abrir **Tienda (20)** en su mapa. La tienda muestra una capacidad propia de anuncios de 160.000 y un radio máximo de 10 en esa visita. El radio disponible depende del nivel.
+
+| Vista o control | Efecto |
+| --- | --- |
+| **Comercio de mercancía → Comprar bienes** | Busca ofertas de jugadores que venden el recurso. La tabla incluye ciudad, bienes/minuto, cantidad, precio de compra, distancia y el acceso a la operación. |
+| **Comercio de mercancía → Vender bienes** | Busca jugadores que compran el recurso. La columna **Precio de venta** representa el precio al que se les puede vender. |
+| **Materia prima**, **Radio de búsqueda**, cabeceras de tabla y **próximos 10…** | Cambian recurso, alcance, orden y página de resultados. La moneda en estas fichas es oro del juego. |
+| **¿Comerciar?** en una fila | Abre la ficha de la ciudad y muestra los recursos disponibles para ese sentido. Contrastar el encabezado del cargamento, el objetivo y el botón final. En la ficha observada de venta, el párrafo introductorio emplea «comprar» mientras el encabezado y el botón indican **Vender bienes**. |
+| **Precio mínimo** al vender y **Precio máximo** al comprar | Limitan el cambio de precio al llegar. Los botones **ofrecer más** y **ofrecer menos** ajustan ese límite. La operación se cierra al llegar y las existencias pueden cambiar entretanto. |
+| **Comprar/Vender**, cantidad y **máx.** por recurso | Fijan el cargamento. El botón **máx.** ajusta ese campo al límite disponible de la ficha. Para el piloto introducir la cantidad aprobada directamente. Mantener a cero las demás filas. |
+| **Barcos mercantes**, sus límites y **Capacidad por barco de transporte** | Eligen la cantidad de mercantes ordinarios y ajustan carga frente a velocidad. Leer la capacidad total antes de enviar. |
+| **Transporte mercenario** y **Propulsor de Tritón** | Ajustes opcionales con su propio coste. El flujo de mercancías en oro conserva cero transportes mercenarios, cero artículos de propulsión y cero ambrosía. |
+| **Informe**, **Vender bienes** o **¡Comprar bienes!** | La vista previa muestra coste o ingreso posible, carga, viaje, hora estimada y objetivo. El último botón despacha la misión. Su liquidación requiere evidencia posterior. |
+| **Ofertas propias** | Elige compra o venta, cantidad y precio por recurso. Muestra el oro reservado para adquisiciones. **Actualizar oferta** publica el cambio de anuncios propios. |
+| **Acuerdo comercial** | Consulta las ofertas de socios comerciales con filtros por tipo, recurso y moneda. |
+| **Comercio de soldados** | Navegación independiente de las mercancías. |
+
+## Ejecutar y conciliar
+
+1. Verificar identidad y mundo de la sesión en la interfaz visible. Entrar en la ciudad propia y abrir la Tienda. Leer `ops-diplomat-tienda-v1` para el estado del piloto de Atlas. Tomar oferta vigente, precio por unidad, cantidad, distancia, nombre exacto de la contraparte y ciudad. El enlace visible de la fila identifica `destinationCityId`. Una cantidad abreviada se usa como cota conservadora.
+2. Construir el presupuesto con `account_id`, `world`, `city_id`, `observed_at`, mercantes ordinarios libres (`free_merchants`) y capacidad efectiva conservadora por unidad (`ordinary_capacity`). Al vender aportar `stock` y `reserve`, con las necesidades de taberna, abastecimiento y compromisos. Al comprar aportar `gold_available` después de reservas y `free_storage` para la llegada. Tomar los datos del corte actual y validarlos con SHIPPER.
+3. En [el script](../scripts/tienda.mjs), emplear `crearVistaTienda` con un adaptador de navegador autorizado. El alcance es cuenta, código de mundo y ciudad. `verificarCuenta` comprueba la identidad visible. Con `leerOfertas` y `planificarTienda`, preparar una propuesta de la orden con `intent_id`, `side` (`buy` o `sell`), `resource`, `unit_gold`, `max_quantity` y `max_merchants`. Para una cantidad exacta, fijar también `min_quantity`. Cuando haya contraparte o ciudad designadas, fijar `buyer_or_seller` y `destination_city_id`. `crearAccionTienda` entrega los costes y el efecto al arbitraje.
+4. Pasar la acción elegida y la referencia de autorización a `confirmarTienda`. Proporcionar el diario persistente de EXECUTOR con `leer`, `reservar` y `guardar`, y `leerPresupuesto` para revalidar el mismo ámbito. Reservar con la revisión de `ops-state-v1` y las mismas partidas de carga, oro y flota que usa el resto del turno. Para la prueba, la clave deriva del mismo `intent_id` en todos los ciclos. Comprobar la ficha completa antes y después de reservar. Si cambia un dato material, devolver la orden al arbitraje. Mantener el código `s74-es` para el adaptador y el nombre de mundo del snapshot para el canal operativo.
+5. `leerComprobante` consulta la flota mercante, las Noticias de la ciudad o la confirmación nativa del juego. Aporta referencia estable, fuente, fecha, cuenta y mundo, ciudad propia, destino y contraparte, sentido, recurso y cantidad. La evidencia de liquidación aporta el oro real. `conciliarTienda` distingue salida, liquidación parcial o completa, regreso sin intercambio y resultado incierto. Al reflejarlo en el diario general, usar `issued` para un tránsito acreditado y `confirmed` o `cancelled_without_effect` para el resultado final. Conservar el estado detallado de la tienda en la nota. Ante un clic incierto, conservar la reserva y conciliar antes de repetir. La fecha estimada de llegada guía la próxima lectura.
+6. Usar `crearRegistroTienda` y `save_trade` con `channel: "shop"` y el jugador identificado por WORLDLORD. Si falta su ficha, registrar el alias verificado y añadir las coordenadas cuando el mapa permita comprobarlas. Conservar el ID de la ciudad y su nombre en el diario si el directorio aún carece de ficha de esa ciudad. Conservar la misma referencia al actualizar un tránsito a liquidado. El ingreso esperado se mantiene en el plan o en el diario. Guardar oro en el historial al leerlo en el comprobante.
+
+## Venta de prueba en Atlas
+
+La orden `diplomat-tienda-prueba-vino-8-20261206` corresponde a una única venta de hasta **500 de vino**, en **un mercante ordinario**, a una demanda actual de **8 piezas de oro por unidad**. Buscar primero la oferta observada de **MAQUIAVELO-K-** en **Ψ KILJAEDEN Ψ** (6625) y contrastar el nombre y la ciudad. Si la oferta deja de cumplir, revisar la condición del precio y llevar a ORQUESTRADOR cualquier cambio de contraparte antes de reservar. Conservar la reserva de vino y el intervalo normal de turnos. Una partida completa de 500 supondría 4.000 de oro a la cotización observada.
+
+La visita del 6 de diciembre de 2026 a las 00:50 CET verificó la orden y sus controles, la vista de compra y las ofertas propias. Había 0/148 mercantes libres. Dejar pendiente la misión hasta el primer turno con oferta elegible, capacidad y vino excedente en el corte vigente. Una vez enviada, seguirla hasta el recibo o el regreso. Guardar el resultado y la comparación entre precio, carga, tiempo estimado y resultado observado en la nota y en el diario del turno.

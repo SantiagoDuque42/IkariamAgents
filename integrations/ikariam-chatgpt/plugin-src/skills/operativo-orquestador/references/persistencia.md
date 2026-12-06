@@ -7,6 +7,7 @@ Usar la cuenta autenticada y registrada. Esta arquitectura no requiere crear otr
 | Registro | kind | entry_id | Contenido |
 | --- | --- | --- | --- |
 | Configuración y registro activo | note | ops-config-v1 | Copia de configuración y módulos habilitados |
+| Evidencia del plan operativo | note | ops-planificacion-evidencia-v1 | Cotizaciones, colas, series y rutas referidas al corte común |
 | Estado coordinador | note | ops-state-v1 | Snapshot de referencia, reservas y acciones emitidas |
 | Corte de trabajo | report | ops-snapshot-<id> | Sobre snapshot |
 | Propuesta | plan | ops-proposal-<id> | Sobre proposal |
@@ -18,6 +19,7 @@ Usar la cuenta autenticada y registrada. Esta arquitectura no requiere crear otr
 | Previsión | report | ops-sim-proj-<projection_id> | Modelo de entrada, evidencia, supuestos y resultado |
 | Contraste | report | ops-sim-feedback-<feedback_id> | Diferencia por campo y referencias de evidencia |
 | Observación de SIMULADOR | report | ops-observation-<batch_id> | Lote común fechado cuando es necesario conservar evidencia para contraste, calibración o continuidad |
+| Solicitudes de SIMULADOR | note | ops-sim-observation-requests-v1 | Orden activa, lecturas pendientes y referencias a las completadas |
 
 Usar IDs ASCII estables y únicos dentro de cada kind y cuenta. Los prefijos de esta tabla son convenciones del registro, no herramientas nuevas.
 
@@ -91,7 +93,7 @@ No cambiar inventarios basándose en propuesta, proyección, ETA vencida o recib
 
 Mantener el último estado coordinador y los vínculos a decisiones activas. Evitar duplicar una nota por cada consulta. Reutilizar el mismo registro de recibo con historial para cambios de la misma acción.
 
-El registro actual limita las lecturas de cuenta; consolidar periódicamente los ciclos antiguos en informes resumidos cuando se solicite mantenimiento y comprobar que las decisiones activas siguen recuperables. No borrar ni cancelar historia como parte de una nueva planificación.
+Leer el núcleo de la cuenta sin depender de la página de historial. Consultar el diario con su cursor o una entrada por ID; consolidar ciclos antiguos solo cuando se solicite mantenimiento y conservar las decisiones activas recuperables. No borrar ni cancelar historia como parte de una nueva planificación.
 
 Un error parcial deja pendiente la etapa afectada y permite reutilizar salidas independientes verificadas. Una revisión futura comienza por get_account y el estado central, no por recuerdos de la conversación.
 
@@ -100,6 +102,22 @@ Para una entrega pendiente usar una clave estable del corte y guardar la referen
 Guardar cada previsión o contraste antes de añadirlo al índice `ops-module-simulador-v1`. Releer el índice si una escritura compite con otro ciclo. Recuperar por ID con `get_history` cuando un informe no aparezca en el listado. Ajustar los informes al límite de 16.000 caracteres agrupándolos por ciudad o variable si hace falta. Un cálculo repetido con la misma entrada se reutiliza. Una consulta aislada o un ejemplo no necesita entradas de cuenta.
 
 Para el [estado paralelo](../../operativo-simulador/references/estado-paralelo.md), guardar el modelo usado y la entrada reproducible antes de recibir las siguientes lecturas. El índice puede apuntar a varios grupos del mismo corte e incluye el ámbito de cada uno. Al recibir un lote, contrastar antes de reanclar, conservar evidencia de los empates en conflicto y persistir solo las actualizaciones aceptadas por ESTADO. Los casos de calibración conservan los contrastes originales, los intervalos usados y la validación aparte. No promover la tabla de referencia a ancla de un pueblo observado.
+
+## Drive de la alianza
+
+Guardar el índice privado con `kind: note` e ID `ops-module-diplomat-drive-v1`. La entrega de un turno lleva la revisión de la nota y el estado de las lecturas. El diario liga cada petición de la que dependa una decisión con el motivo de planificación y su recibo posterior. Ante una revisión competidora, combinar estados verificados de recepción y despacho sin reemplazar los recibos confirmados. Ver [revisión y arbitraje](../../operativo-diplomat-drive/references/turnos.md).
+
+## Expediciones bárbaras
+
+Guardar cada salida de `expedition-forecast` en `ops-sim-proj-raid-<forecast.id>` junto con su entrada y su referencia a la orden. Crear primero con revisión 0 y recuperar por ID al reintentar. Indexar la expedición por la clave de idempotencia de la orden en `ops-sim-expeditions-v1`. Conservar el ID de movimiento, la primera previsión, la última y los registros de evidencia pendientes. Actualizar el índice con revisión y respetar sus parámetros de tiempo de la cuenta.
+
+Guardar cada salida de `expedition-reconcile` pertinente en `ops-sim-feedback-raid-<order_digest>` con los IDs de la previsión, parte, aviso y recibo real. Usar los 24 caracteres hexadecimales iniciales del SHA-256 de la clave de orden para `order_digest`. Al avanzar el seguimiento, recuperar la revisión, incorporar las evidencias nuevas y conservar los contrastes anteriores. Solo marcar confirmada la descarga vinculada al aviso. Un mismo aviso queda asignado a una sola expedición. Si dos conciliaciones compiten, releer las asignaciones del índice antes de aceptar otra correspondencia. Actualizar el diario con la vuelta, el error y los hitos aún abiertos.
+
+Conservar los perfiles de tiempo en `calibrated_timings` de `ops-sim-expeditions-v1`. Añadir la revisión validada del mismo tramo y contexto con la evidencia de ajuste y el caso de comprobación. Cuando se retire una entrada, preservar su historial y recuperar estimaciones válidas del alcance que corresponda.
+
+## Solicitudes de SIMULADOR
+
+Consultar `ops-sim-observation-requests-v1` al abrir cada turno. Mantener sus solicitudes por ID, prioridad, módulo y evidencia pendiente. Registrar la resolución con el ID del lote, la hora y la cobertura comprobada. Si una solicitud se atendió parcialmente, conservar los campos faltantes y el motivo. Usar revisión del registro para actualizar y conservar la orden del usuario. Mantener los informes detallados de saldos, que pueden ser grandes, por ciudad o dominio con el mismo `snapshot_id`.
 
 ## Áreas y UPGRADERS
 

@@ -1,0 +1,20 @@
+# Recursos en Aliados y relaciones
+
+MAYOR guarda los avisos verificados en los informes `ops-mayor-noticias-*` y conserva el archivo del Intendente en el Excel de la cuenta. DIPLOMAT incorpora ese histórico a la ficha de cada jugador. Esta lectura sirve para el balance de recursos y para localizar movimientos pendientes de identificar.
+
+## Incorporar el Excel
+
+1. Resolver cuenta, mundo y ciudades propias con el registro de Ikariam. Usar el libro, las dos pestañas y la zona horaria registrados en `ops-module-mayor-v1`, en `city_news.drive`. Consultar sus metadatos con Google Drive y comparar la fecha de modificación con la revisión de `diplomat-recursos-hoja-v1`. Reutilizar la importación si coincide. Al guardar avisos nuevos en el libro, emplear los metadatos posteriores a la actualización.
+2. Leer los rangos usados de **Log de ciudades** A:O y **Detalle del log** A:O de la misma revisión. Pedir valores formateados y conservar la cabecera una sola vez. Si el libro cambia entre rangos, releer los afectados en una revisión consistente. Una lectura parcial conserva el corte previo.
+3. Pasar por entrada estándar a `node scripts/importar-recursos.mjs` un objeto con `accountId`, `world`, `sheetId`, `modifiedAt` en ISO con zona, `timeZone`, `cities` con `id` y `name`, y las matrices `logRows` y `detailRows`. El script devuelve `records` y `control` con los datos para `save_entry`.
+4. Leer por ID las revisiones vigentes con `get_history`. Guardar las partes nuevas o modificadas como informes de la misma cuenta. Reutilizar una parte cuando su contenido coincide. Si una corrección acreditada elimina una parte del rango completo, marcar su informe como cancelado con su revisión. Guardar `control` después de confirmar las partes. Si hay conflicto, comparar la revisión del libro antes de reintentar.
+
+## Conciliación
+
+La vista `resources` de `get_trade` cruza el archivo, las llegadas del Intendente y las entregas confirmadas de Comercio. Cuenta cada movimiento por sentido y material. La identidad principal es la clave del aviso o el ID del transporte conciliado. Cuando faltan, se puede conciliar por mismo minuto de llegada, ruta y carga con una coincidencia única. Conservar ambos sentidos por separado. Dejar los movimientos ambiguos pendientes para cotejar en el juego o mediante una ficha de WORLDLORD con ID de ciudad.
+
+Si el aviso conserva el nombre de la ciudad y falta su titular, consultar **Ciudades** del censo registrado de Atlas. Verificar el nombre exacto en todo el rango usado, respetando las mayúsculas. Una búsqueda limitada a las primeras filas deja el caso pendiente. Si el nombre aparece una sola vez, conservar titular, alianza, hora observada y fila. Si hay homónimos, usar las coordenadas, el ID del aviso o una confirmación del usuario que permita identificar el destino de esas entregas.
+
+Guardar los titulares cotejados en `diplomat-recursos-hoja-censo-v1` como informe de la cuenta. El contenido incluye `type: diplomacy_resource_city_index`, `accountId`, `server`, `sheetId` del censo registrado y `cities` con `city`, `player`, `alliance`, `observedAt` en ISO, `row` y `unique: true`. Añadir `eventKeys` con las claves del aviso cuando la confirmación solo cubra entregas concretas. Para Jugador de ejemplo en Atlas, el usuario confirmó que las entregas realizadas hasta el corte del 4 de diciembre de 2026 fueron a miembros de su alianza. Usar esa información para las entregas históricas cotejadas. Ante una nueva lectura que revele homónimos en una atribución general, revisar el informe con su revisión vigente. La ficha muestra la procedencia del titular. El ID acreditado por el juego prevalece.
+
+Cuando se confirme un intercambio en Comercio, adjuntar la referencia original y el minuto de entrega. Distinguir la carga en el puerto, la llegada y el retorno. Los movimientos entre ciudades propias, los transportes logísticos a ciudades ocupadas, el botín y las bonificaciones quedan en sus registros correspondientes. Conciliar las copias del mismo transporte antes de calcular el balance por jugador.

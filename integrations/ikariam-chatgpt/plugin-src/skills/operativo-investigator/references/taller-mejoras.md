@@ -3,7 +3,7 @@
 ## Localizar el edificio
 
 1. Abrir el selector superior de ciudades propias y entrar en la ciudad indicada.
-2. Abrir **Mostrar ciudad** y localizar el edificio rotulado **Taller de invenciones**. En la lectura de las ocho ciudades de Atlas del 27/11/2026, se encontró en **MDMA [43:90]**, nivel **28**, posición **9**.
+2. Abrir **Mostrar ciudad** y localizar el edificio rotulado **Taller de invenciones**. En la lectura de las ocho ciudades de Atlas del 27/11/2026, se encontró en **Novaria [19:30]**, nivel **28**, posición **9**.
 3. Abrir el Taller. **Unidades** muestra las mejoras terrestres. **Barcos** agrupa las navales y las de espacio de carga para mercantes y naves de carga.
 
 | Control | Qué leer |
@@ -26,7 +26,7 @@ const lectura = await leerTalleres(tab, {
   cuenta: ficha.alias,
   mundo: ficha.world,
   servidor: ficha.server_settings.server_code,
-  ciudades: ["MDMA"]
+  ciudades: ["Novaria"]
 });
 const opciones = buscarMejoras(lectura, { unidad: "Hoplita", tipo: "daño" });
 ```

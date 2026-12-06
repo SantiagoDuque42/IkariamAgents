@@ -20,6 +20,12 @@ Usar lo visible en [IkaEasy](../operativo-recoleccion/references/ikaeasy.md) com
 
 WORLDLORD es recolector: no selecciona ataques, envía mensajes ni asigna presupuestos. Una nueva integración del mapamundi debe declarar cobertura y acceso reales antes de habilitarse.
 
+Proveer el directorio de jugadores y ciudades a [Comercio](../trade-logistics/references/plan-comercio.md#directorio-de-worldlord). Leer sus solicitudes pendientes y guardar cada ficha comprobada en el mismo mundo.
+
+## Cruce informativo de Farmeos
+
+Consultar la [ficha de coincidencias de Atlas](references/cruce-farmeos.md) para vincular las filas compartidas con isla, ciudad y jugador. Mantener el cruce en modo informativo.
+
 ## Integración
 
 Para expansión, entregar al planificador de colonias las coordenadas verificadas de las candidatas y de las ciudades propias del mismo mundo. Si la cuenta prioriza cercanía, indicar la ciudad propia más cercana, la distancia y el tiempo de navegación cuando exista evidencia.

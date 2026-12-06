@@ -20,6 +20,7 @@ export type ExpeditionResult = {
   complete: boolean;
   rounds: [number, number];
   losses: [number, number];
+  lossesByUnit: Counts;
   report: BattleResult;
 };
 export type ExpeditionProfile = 'rams' | 'catapults' | 'mortars';
@@ -53,4 +54,5 @@ export function barbarianFleet(input: {
   available: number | null;
 }): { lootShips: number; required: number | null; deficit: number | null; lootInOneTrip: number | null };
 export function simulateBarbarianExpedition(input: ExpeditionScenario & { includeSlots?: boolean }): ExpeditionResult;
+export function swordsmenForFlanks(village: BarbarianVillage, units: BattleUnit[]): number;
 export function suggestBarbarianArmy(input: ExpeditionScenario & { profile: ExpeditionProfile }): ExpeditionSuggestion | null;

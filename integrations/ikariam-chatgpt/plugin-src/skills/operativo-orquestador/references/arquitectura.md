@@ -11,7 +11,10 @@ flowchart TD
     O["Orquestación"] --> C["Recolección"]
     C --> S["Estado común"]
     S --> D["Deliberación por dominio"]
+    S --> P["Plan operativo"]
+    P --> D
     S --> M["SIMULADOR"]
+    M --> P
     M -->|"Previsión si hay datos"| D
     D --> A["Arbitraje"]
     A -->|"ORQUESTRADOR entrega la decisión autorizada"| E["EXECUTOR"]
@@ -28,6 +31,7 @@ ORQUESTRADOR coordina el ciclo. Los recolectores aportan observaciones y el norm
 | operativo-recoleccion | Fuentes identificadas | observation_batch | Lectura |
 | operativo-estado | observation_batch, revisiones y reservas | snapshot | Observaciones consolidadas |
 | SIMULADOR (`operativo-simulador`) | snapshot, series observadas, eventos y horizonte | previsión, cobertura y contraste al recibir observaciones | Cálculo y diario de previsiones |
+| Plan operativo (`operativo-planificacion`) | snapshot, proyectos activos, previsión y alternativas | Hitos, faltantes y acciones de 24 h, 7 d y 30 d | Cálculo y referencia en el diario |
 | operativo-deliberacion | snapshot, objetivo y previsión disponible | proposal por dominio | Cálculos y alternativas |
 | operativo-arbitraje | snapshot y propuestas | decision | Selección de acciones por prioridad |
 | EXECUTOR (`operativo-ejecucion`) | snapshot, decision arbitrada, estado y alcance autorizado | Siguiente orden lista, bloqueos y receipt | Reserva, despacho por la interfaz de Work y verificación con evidencia del juego |

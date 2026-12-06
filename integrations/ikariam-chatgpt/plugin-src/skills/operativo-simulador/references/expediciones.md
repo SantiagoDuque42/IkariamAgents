@@ -1,0 +1,54 @@
+# Previsión y conciliación de expediciones bárbaras
+
+El mismo saqueo conserva la clave de idempotencia desde la decisión hasta la descarga. El movimiento de Milicia acredita la salida y el parte acredita el combate. Las Noticias de la ciudad acreditan el regreso y las cantidades cargadas que el juego anuncia en la ciudad de origen. El contraste mide el error de la previsión. Una discrepancia en una noticia bien vinculada cambia el resultado registrado y queda disponible para aprender.
+
+| Hito | Fuente y uso |
+| --- | --- |
+| Orden preparada | ARBITRAJE entrega la acción, origen e isla por ID, nivel, composición, mercantes, capacidad efectiva de botín y escenarios de GENERAL. SIMULADOR emite la primera previsión desde la hora tentativa de salida. |
+| En marcha | EXECUTOR entrega la salida acreditada, ID de movimiento, hora del servidor y ETA de llegada al pueblo. SIMULADOR guarda una revisión y conserva la previsión inicial. Un clic incierto queda pendiente de conciliación. |
+| Combate | GENERAL pasa rondas, resultado, bajas y hora del parte. SIMULADOR contrasta y reestima la carga y la vuelta a partir del final observado. |
+| Carga y vuelta | Usar el fin de carga o ETA de regreso del movimiento verificado, con su precisión. Si solo se conocen duraciones, sumar el fin del combate, la carga en el pueblo y el trayecto de regreso. |
+| Descarga | MAYOR emite la noticia con su clave, ciudad, hora del juego y desglose de materiales y oro. SEGUIMIENTO verifica el vínculo, pasa el contraste a SIMULADOR y confirma el resultado del transporte. La disponibilidad del número de mercantes se concilia con el panel de flota. |
+
+## Emitir la previsión
+
+Desde la carpeta del módulo ejecutar `python3 scripts/empire.py expedition-forecast <entrada.json>`. Enviar `account_id`, `world`, `created_at` y `order`. Dentro de `order` incluir `order_key`, `city_id`, `island_id`, `source_ref`, `state` (`planned`, `issued`, `unknown`, `failed`, `cancelled`) y, si constan, `level`, `movement_id`, ventana `launch`, `route` y `game_version`. Usar `created_at` del momento de emisión y horas ISO con zona. El cálculo devuelve su ID, el recorrido fechable y los campos pendientes.
+
+- `combat_samples` recibe cada escenario fijado por GENERAL con `winner` (`attack`, `defense`, `draw` o `undetermined`), `rounds` y `own_losses` si se conocen. Los datos del borrador proceden de `resultados` de `prepararFarmeoBarbaros`. Mapear `ganador`, `rondas` y `bajas`. Al recibir un parte, usar `verified_battle` con `occurred`, `observed_at`, `source_ref`, `winner`, rondas y bajas propias, y `loot` si se verificó. Conservar los escenarios originales para calcular su discrepancia antes de generar la revisión.
+- `durations` acepta `outbound`, `first_round`, `round`, `loading` y `return`. Cada valor contiene `seconds` exacto o `[mínimo,máximo]` y `source_ref`. El tiempo hasta el final de una batalla nueva se calcula con el desfase de la primera ronda y un intervalo por cada ronda adicional. Gameforge documenta rondas de 15 minutos. Comprobar la primera ronda y la duración efectiva en el mundo y movimiento aplicables. [Documentación de Gameforge](https://gameforge.com/en-GB/games/ikariam-battlefield.html)
+- `etas` acepta `target_arrival`, `load_end` y `return_arrival`, cada uno con `earliest_at`, `latest_at` y `source_ref`. Dar prioridad a los relojes de Milicia o Flota mercante de ese movimiento. Una duración visible en el formulario se usa si se ha comprobado qué tramo representa. Un contador de carga de un transporte comercial corresponde a otra operación.
+- `offered_loot` contiene `wood`, `wine`, `marble`, `crystal`, `sulfur` y `gold` cuando consten. `loot_capacity` es la capacidad efectiva para botín en ese formulario. Si la carga cabe, se puede contrastar la composición prevista por material. Si falta espacio, conservar como escenario el total transportable y confirmar el reparto con el juego. La capacidad de barco se aplica a los materiales y el oro queda registrado aparte.
+- Consultar `ops-sim-expeditions-v1` para el `timing_profile` local disponible. El programa solo lo usa en la misma cuenta, mundo, ciudad, isla, versión y ruta `same_island`, dentro de su vigencia. El parámetro de carga solo se usa con cantidades dentro del intervalo documentado. Las duraciones y las ETA verificadas del movimiento tienen prioridad. Al faltar un tramo, devolver lo calculable y qué dato hará falta para completar la ETA.
+
+## Cotejar con el juego
+
+Ejecutar `python3 scripts/empire.py expedition-reconcile <entrada.json>`. Indicar `account_id`, `world`, `as_of`, `forecasts` con las previsiones anteriores y sus revisiones, `observations` y los lotes de MAYOR en `city_news` cuando estén disponibles. Pasar las expediciones sin resolver pertinentes y la evidencia ya asignada necesaria para reconocer sus duplicados. Para tramos históricos, recuperar la previsión realmente emitida y su fecha desde el historial.
+
+Un lote `city_news` conserva `cuenta`, `mundo`, `servidor`, `estado`, `observed_at` de la lectura en ISO y `events` con `retornosBarbaros` de `prepararFilasNoticias`. Incluir en la entrada `account_alias`, `server_code` y `time_zone` de la ficha. La evidencia usa el minuto literal de la noticia y la zona de la cuenta. El cotejo admite cualquier segundo dentro del minuto mostrado y registra el intervalo de error. Una lectura ambigua en un cambio de hora queda pendiente.
+
+Una observación normalizada lleva `account_id`, `world`, `event_id`, `city_id`, `source_ref`, `observed_at`, `occurred` con la ventana de la hora del juego, y la pareja `kind` y `source` de la tabla. Añadir `movement_id`, `order_key`, `island_id` o `level` cuando el juego o el recibo acrediten esa correspondencia. Una anotación histórica con una fecha parcial se usa con su precisión original.
+
+| `kind` | `source` | Datos del juego |
+| --- | --- | --- |
+| `expedition_departure`, `village_arrival` | `military_movement` | Hora de salida o de llegada realmente acreditada, equipo y referencia de movimiento |
+| `battle_report` | `military_report` | `winner`, `rounds`, `own_losses`, referencia del parte y campos documentados |
+| `loot_loading_start`, `loot_loading_end` | `merchant_fleet` | Inicio o fin de carga acreditado con el estado y reloj del movimiento. El final identifica la salida de vuelta |
+| `barbarian_return` | `city_news` | `cargo` por recurso y `cargo_complete` según el desglose legible |
+
+Vincular por ID de movimiento o clave de orden acreditada cuando exista. Si la noticia carece de ambos, solo confirmar automáticamente cuando haya una única expedición compatible sin resolver, coincidan los materiales y el oro leídos y se solapen la hora del aviso y la ETA. Una coincidencia de saldo global o un nombre parecido carece de vínculo suficiente. Si hay varias candidatas o no cuadran las cifras y faltan IDs, conservar la alerta para resolverla con Milicia y Flota mercante. Con un vínculo acreditado, una diferencia de hora o cantidad queda registrada como error y se conservan los datos reales del aviso. Un aviso parcial confirma el regreso y acredita los elementos que se hayan leído.
+
+Guardar `calibration_samples` con un ID estable por orden, hito y evidencia. Cada muestra conserva `initial`, `last_before_event`, la ventana observada y su fuente. Si el índice recibe de nuevo una muestra, conciliar por ID. Conservar ambos errores para medir cuánto cambió la previsión. Guardar una ETA histórica manual solo cuando conste su emisión anterior y su precisión. Si falta, conservar únicamente la comprobación respaldada. Medir rondas y bajas con Milicia, y tiempo y materiales con el aviso del Intendente. Que se cumpla la ETA solo indica cuándo volver a comprobar. Analizar los tiempos de carga únicamente cuando se hayan podido separar la duración del combate y el trayecto de vuelta.
+
+## Calibrar por tramo
+
+Recoger `occurred` para los tramos efectivamente vistos y mantener en `etas` los relojes que aún sean previsiones. La reconciliación devuelve `durations` para marcha al pueblo, combate, carga y vuelta cuando constan ambos extremos, con enlace acreditado sin recurrir a la ETA o al botín previsto. Usar el ID de movimiento o evidencias de Milicia y Flota mercante para resolver el enlace cuando el Intendente muestre solo hora y cantidades. La muestra contiene el intervalo de segundos, claves y fuentes de los dos hitos, fecha de observación y régimen. Completar en `order` la ruta, versión y un `timing_regime` que identifique los modificadores verificables. Para combate incluir también `combat_regime` con formación, mejoras y condiciones comparables. Los casos con cronología contradictoria quedan fuera de la calibración.
+
+Ejecutar `empire.py expedition-calibrate entrada.json` con `account_id`, `world`, `as_of`, `stage`, `context`, `review_after` y las `reconciliations` conservadas. Para `loading`, pasar `material_range` de la carga comparable y exigir el desglose confirmado al regreso. Ajustar con al menos dos expediciones diferentes y comprobar en una posterior excluida del ajuste. El resultado `active` exige que la ventana nueva cubra la observación reservada y mejore la comparación previa si existía. Conservar también los resultados que queden como `candidate` o sin evidencia suficiente.
+
+Guardar el ajuste elegible con versión, contexto, regímenes, IDs de prueba, evidencia y fecha de revisión en el índice de expediciones. Pasarlo como `calibrated_timings` al crear la siguiente previsión compatible. Un temporizador del propio movimiento o una duración comprobada en el turno tiene prioridad. Si una nueva lectura contradice el ajuste o cambia el régimen, retirar su aplicación y recuperar la medición del nuevo contexto.
+
+## Actualizar el estado
+
+Guardar la previsión con su entrada y sus fuentes. Guardar la evidencia, el vínculo y las discrepancias por hito en el registro de la expedición. El [protocolo común de persistencia](../../operativo-orquestador/references/persistencia.md#expediciones-bárbaras) indica las claves y revisiones. Si MAYOR falla al archivar las noticias, conservar la lectura en el registro operativo y reutilizar las claves de aviso en el próximo acceso.
+
+Al pasar un `material_events` verificado a `mirror` bajo `expedition_returns`, cada material usa un ID estable por orden y regreso. Aplicar el abono solo a una serie con saldo anterior a la ventana de descarga. Si el saldo es posterior, ya incluye los movimientos observados hasta su corte. Si su hora cae dentro del mismo minuto, pedir un saldo nuevo para saber si incluye el botín. Una previsión de botín puede ayudar a evaluar planes, pero el presupuesto ejecutable usa saldos observados. En caso de un exceso estimado sobre la capacidad, prevalece la lectura del saldo. Conservar el oro anunciado en el contraste y conciliar la tesorería con su propia evidencia.

@@ -20,17 +20,35 @@ Cuando IkaEasy esté visible en una captura o pantalla compartida en ChatGPT, us
 
 MAYOR posee la extracción de datos propios. La planificación de edificios y producción sigue en los asesores económicos coordinados por ORQUESTRADOR. Este módulo no construye ni reasigna trabajadores por su cuenta.
 
+## Inventario en pantalla de ciudades propias
+
+Cuando se abra una ciudad propia, agrupar sus recursos, cola, parcelas y el contador de flota en el mismo corte. Para Marmoria usar [el piloto de lectura compacta](references/lectura-compacta.md) y conservar [la lectura de inventario por accesibilidad](references/inventario-ciudad.md) como fuente vigente durante la comparación. Reutilizar la misma vista y sus datos verificados durante el turno. Abrir el Depósito con una hora propia cuando haya cambiado el almacenamiento o la capacidad o protección condicionen una decisión.
+
+Entregar el lote digerido a ORQUESTRADOR para SIMULADOR y ESTADO. Conservar posiciones y cobertura en `ops-mayor-city-inventory-<id>` para que los turnos posteriores reconozcan las mismas copias. Mantener el nivel actual separado del objetivo de la cola.
+
+## Confirmación y cobertura de las lecturas
+
+Aplicar [el registro de entregas](references/entregas.md) al guardar observaciones de ciudad, diarias y noticias. Confirmar ESTADO y SIMULADOR por separado a partir de sus registros leídos. Reutilizar el mismo lote y su clave cuando un destino quede pendiente. Usar la cobertura para completar las ciudades propias durante las visitas del turno. Mantener una sola vista adicional cuando haya margen y priorizar Premium mientras esté incompleta.
+
+Cuando SIMULADOR solicite una lectura, recogerla en el primer acceso útil e indicar qué campos verificó la misma pantalla. Para el presupuesto de obra, aportar posición de cola, reloj de la obra activa, cotización con su nivel de reductores y cargo efectivo al inicio si hay evidencia ligada a esa obra. Si una lectura queda incompleta, conservar la referencia de la vista para el turno siguiente.
+
 ## Noticias de la ciudad
 
-En cada actualización de las ciudades propias, revisar **Ciudades → Intendente → Noticias de la ciudad**. Consultar el corte verificado de `ops-module-mayor-v1` y ejecutar [el lector incremental](scripts/noticias-ciudad.mjs) en la pestaña autenticada de ChatGPT Work. La [guía operativa](references/noticias-ciudad.md) documenta la navegación, la recuperación de incidencias y la validación antes de actualizar el Drive y el cursor. El registro en Drive incluye el desglose consultable, las posiciones verificadas en Edificios, una vista por ciudad y el historial de importaciones. Usar exportación, texto o capturas aportados cuando la sesión no esté disponible.
+Al inicio de cada turno, ejecutar [inicio-turno.mjs](scripts/inicio-turno.mjs) tras comprobar la sesión. La [apertura del Intendente](references/inicio-turno.md) enlaza la lectura incremental con el archivo y el contraste de movimientos con SIMULADOR. Comparte el resultado con las otras lecturas de ciudad del mismo turno. Revisar **Ciudades → Intendente → Noticias de la ciudad**. Consultar el corte verificado de `ops-module-mayor-v1` y ejecutar [el lector incremental](scripts/noticias-ciudad.mjs) en la pestaña autenticada de ChatGPT Work. La [guía operativa](references/noticias-ciudad.md) documenta la navegación, la recuperación de incidencias y la validación antes de actualizar el Drive y el cursor. El registro en Drive incluye el desglose consultable, las posiciones verificadas en Edificios, una vista por ciudad y el historial de importaciones. Usar exportación, texto o capturas aportados cuando la sesión no esté disponible.
+
+Cuando el Intendente muestre un regreso del Pueblo de los Bárbaros, entregar `retornosBarbaros` a ORQUESTRADOR en ese mismo acceso. Conservar la clave original, el minuto del juego, el ID de ciudad y los iconos y cantidades legibles. SEGUIMIENTO vincula el aviso a la orden y SIMULADOR lo coteja con la previsión previa de carga y vuelta. Si el aviso se detecta en una lectura incompleta, conservarlo para verificarlo al reconciliar el corte de noticias.
 
 ## Misiones diarias
 
-Para «misiones diarias» o «tareas diarias», usar [la guía operativa](references/misiones-diarias.md) y [el lector](scripts/misiones-diarias.mjs). Abrir **Tareas diarias** desde el icono físico del cuadrante inferior derecho de una vista de ciudad propia. Elegir una sola ciudad por cuenta y mundo cuando el alcance común se haya verificado. Recoger Favor disponible, tiempo restante, contador, nombre, grupo, progreso, objetivo, unidad, Favor ofrecido y estado visible de cada tarea. Guardar el último corte verificado en `daily_tasks` dentro de `ops-module-mayor-v1`. Para cobrar una recompensa civil disponible y autorizada, vincular la propuesta a su misión y ciclo. EXECUTOR comprueba el cobro en el panel y el Favor tras la acción.
+Para «misiones diarias» o «tareas diarias», usar [la guía operativa](references/misiones-diarias.md) y [el lector](scripts/misiones-diarias.mjs). Abrir **Tareas diarias** desde el icono físico del cuadrante inferior derecho de una vista de ciudad propia. Elegir una sola ciudad por cuenta y mundo cuando el alcance común se haya verificado. Recoger Favor disponible, tiempo restante, contador, nombre, grupo, progreso, objetivo, unidad, Favor ofrecido y estado visible de cada tarea. Guardar el último corte verificado en `daily_tasks` dentro de `ops-module-mayor-v1`. Actualizar juntos la lectura, el ciclo y sus referencias, y confirmar el acuse de SIMULADOR para el mismo lote. Para cobrar una recompensa civil disponible y autorizada, vincular la propuesta a su misión y ciclo. EXECUTOR comprueba el cobro en el panel y el Favor tras la acción.
 
 ## Piratería
 
 Para «piratería», «puntos de rapiña», «Fortaleza pirata» y «prepara un pirateo», usar [la guía operativa](references/pirateria.md) y [el lector](scripts/pirateria.mjs) en una ciudad propia. Conservar el saldo actual, la clasificación, el brío, el plazo de evaluación y el catálogo de incursiones. Si no se especifica una duración, la opción es **Barco-espolón · 1 h → Abordar**. Verificar la fila y el estado del control antes de elevar la orden a EXECUTOR. Guardar la sede comprobada, la preferencia y el corte verificado en `piracy` de `ops-module-mayor-v1`. Usar el flujo de EXECUTOR para las órdenes de abordaje o canje.
+
+## Cierre de Rapiña y Proyecciones culturales
+
+Aplicar el [procedimiento de cierre](../operativo-orquestador/references/cierre-turno.md) en cada turno general. En la Fortaleza, recoger misión, reloj, puntos y oro. En el Teatro, usar `leerTeatro` y `ofertasDisponibles` de [Proyecciones del Teatro](scripts/proyecciones-teatro.mjs). Leer cada tarjeta y su botón. Registrar el aviso general y su reloj como observaciones del panel. Entregar a EXECUTOR las ofertas habilitadas y a SIMULADOR el resultado de cada proyección comprobada. En un turno exclusivo de Teatro, reutilizar la última lectura de Rapiña al actualizar el registro de SIMULADOR.
 
 ## Integración
 

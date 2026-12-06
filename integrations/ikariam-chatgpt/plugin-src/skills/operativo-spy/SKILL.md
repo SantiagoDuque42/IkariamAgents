@@ -27,7 +27,7 @@ identidad o acuerdo cuando cambien los datos que lo sustentan.
 
 Para una consulta concreta, ordenar las comprobaciones por su capacidad de
 cambiar la decisión. Revisar informes vigentes antes de preparar una misión.
-Para el protocolo «Aviso de ataque», devolver a GENERAL los hechos
+Para el protocolo «Protocolo de defensa, TE ESTÁN ATACANDO», devolver a GENERAL los hechos
 útiles disponibles y considerar una misión si la respuesta puede cambiar y
 su informe se espera antes del impacto. Citar la hora y fuente de cada hecho.
 

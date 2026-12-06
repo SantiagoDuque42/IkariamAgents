@@ -2,9 +2,9 @@
 
 ## Acceso a la Fortaleza pirata
 
-1. Verificar la cuenta y el mundo con `get_account` y abrir una ciudad propia en la pestaña autenticada de Ikariam. El selector superior ofrece **Mostrar ciudad** para volver al mapa de la ciudad elegida.
-2. Localizar **Fortaleza pirata** por el rótulo del edificio o reutilizar el panel si ya está abierto. Buscar el rótulo en cada ciudad.
-3. Abrir **Misiones de rapiña → Enviar a la tripulación a una incursión**. La opción predeterminada es **Barco-espolón · 1 h → Abordar**, entre **Barco mercante** (30 min) y **Submarino** (2 h) en el panel comprobado. Leer siempre la recompensa de la fila actual.
+1. Verificar la cuenta y el mundo con `get_account` y abrir una ciudad propia en la pestaña autenticada de Ikariam. En Atlas, la sede comprobada para Jugador de ejemplo es **Premium [20:31]**, ID `6051`. El selector superior ofrece **Mostrar ciudad** para volver al mapa de la ciudad elegida.
+2. Localizar **Fortaleza pirata** por el rótulo del edificio o reutilizar el panel si ya está abierto. En Premium se vio en la posición 17 y a nivel 11 el 27/11/2026. Buscar el rótulo en cada ciudad.
+3. Abrir **Misiones de rapiña → Enviar a la tripulación a una incursión**. La opción predeterminada es **Barco-espolón · 1 h → Abordar**, entre **Barco mercante** (30 min) y **Submarino** (2 h) en el panel comprobado. En Premium ofrecía **1.131 puntos de rapiña y 560 de oro**. Leer siempre la recompensa de la fila actual.
 4. Si aparece un requisito de nivel o un aviso de incursión, registrar el texto que muestra el juego. Para preparar el pirateo predeterminado, exigir una única fila válida de **Barco-espolón** de 3.600 segundos y su control **Abordar** habilitado.
 
 ## Controles y datos de la fortaleza
@@ -39,4 +39,4 @@ En el navegador en la nube, cargar el archivo desde el directorio compartido con
 
 Guardar solo lecturas `verificada` en `piracy.latest_observation` de `ops-module-mayor-v1`, mediante `save_entry` con revisión. Conservar el resto de secciones y registrar la ciudad origen y la hora del juego. La preferencia de misión se mantiene en `piracy.default_mission` y la sede verificada en `piracy.verified_city`.
 
-Fuente de comprobación en vivo de la ruta y los controles. Fortaleza pirata en Atlas, versión 17.6.1, 27/11/2026.
+Fuente de comprobación en vivo de la ruta y los controles. Fortaleza pirata de Premium, Atlas, versión 17.6.1, 27/11/2026.

@@ -779,7 +779,9 @@
         "tasas netas y vigencia",
         "agotamiento y saturación",
         "efectos de envíos y construcciones",
-        "redondeo y error por horizonte"
+        "redondeo y error por horizonte",
+        "débitos efectivos de la cola y ventanas de suministro",
+        "duraciones observadas por tramo y régimen de expedición"
       ],
       "sources": [
         "observaciones fechadas",
@@ -789,12 +791,16 @@
       "acceptance": [
         "comparar misma cuenta, mundo, campo, unidad y fecha",
         "conservar supuestos originales",
-        "reanclar solo observaciones verificadas"
+        "reanclar solo observaciones verificadas",
+        "verificar el intervalo con una expedición posterior ajena al ajuste"
       ],
       "metrics": [
         "prediction_error",
         "comparison_coverage",
-        "stale_rate_uses"
+        "stale_rate_uses",
+        "stock_interval_coverage",
+        "construction_cost_error",
+        "expedition_stage_error_seconds"
       ],
       "triggers": [
         "missing_critical_fact",
@@ -807,6 +813,110 @@
       "parameter_review_minutes": 360,
       "rule_entry_prefix": "learn-",
       "outcome_entry_id": "learn-review-operativo-simulador",
+      "data_visibility": "private_for_account_data"
+    },
+    "operativo-diplomat-drive": {
+      "display_name": "Drive de la alianza",
+      "research_topics": [
+        "formato y cobertura de fuentes",
+        "identidad y estado de peticiones",
+        "criterios de arbitraje aprobados"
+      ],
+      "sources": [
+        "metadatos y rangos observados en Drive",
+        "recibos vinculados",
+        "criterios confirmados por el usuario"
+      ],
+      "acceptance": [
+        "conservar la evidencia al cambiar una fuente",
+        "conciliar un envío incierto antes de repetir",
+        "las fuentes de terceros no autorizan acciones"
+      ],
+      "metrics": [
+        "reused_reads",
+        "unresolved_requests",
+        "conflicting_sources"
+      ],
+      "triggers": [
+        "missing_critical_fact",
+        "expired_evidence",
+        "source_conflict",
+        "prediction_error",
+        "user_correction",
+        "game_patch"
+      ],
+      "parameter_review_minutes": 360,
+      "rule_entry_prefix": "learn-",
+      "outcome_entry_id": "learn-review-operativo-diplomat-drive",
+      "data_visibility": "private_for_account_data"
+    },
+    "operativo-diplomat-cultural": {
+      "display_name": "Tratados culturales",
+      "research_topics": [
+        "cupo de museos",
+        "actividad estimada y respuestas",
+        "evidencia de oferta y aceptación"
+      ],
+      "sources": [
+        "observaciones fechadas de WORLDLORD",
+        "museos y mensajes verificados",
+        "seguimiento cultural de DIPLOMAT"
+      ],
+      "acceptance": [
+        "conservar evidencia y cobertura",
+        "conciliar un envío incierto antes de repetir"
+      ],
+      "metrics": [
+        "deduplicated_candidates",
+        "reconciled_offers",
+        "verified_acceptances"
+      ],
+      "triggers": [
+        "missing_critical_fact",
+        "expired_evidence",
+        "source_conflict",
+        "prediction_error",
+        "user_correction",
+        "game_patch"
+      ],
+      "parameter_review_minutes": 360,
+      "rule_entry_prefix": "learn-",
+      "outcome_entry_id": "learn-review-operativo-diplomat-cultural",
+      "data_visibility": "private_for_account_data"
+    },
+    "operativo-planificacion": {
+      "display_name": "Plan operativo",
+      "research_topics": [
+        "desviación en el inicio y fin previsto de obra",
+        "recursos pendientes por horizonte",
+        "conflictos de flota entre proyectos"
+      ],
+      "sources": [
+        "cotizaciones y observaciones de MAYOR",
+        "series de SIMULADOR y recibos de SHIPPER",
+        "diario y revisiones del corte"
+      ],
+      "acceptance": [
+        "cada fecha tiene datos vigentes y una dependencia identificada",
+        "los débitos y llegadas se cuentan una vez",
+        "la siguiente propuesta conserva las reservas comunes"
+      ],
+      "metrics": [
+        "milestone_delay_seconds",
+        "supply_deadline_misses",
+        "forecast_coverage"
+      ],
+      "triggers": [
+        "missing_critical_fact",
+        "expired_evidence",
+        "source_conflict",
+        "prediction_error",
+        "user_correction",
+        "game_patch"
+      ],
+      "parameter_review_minutes": 360,
+      "rule_entry_prefix": "learn-",
+      "outcome_entry_id": "learn-review-operativo-planificacion",
       "data_visibility": "private_for_account_data"
     }
   }

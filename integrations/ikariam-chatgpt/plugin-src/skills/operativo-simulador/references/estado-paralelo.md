@@ -4,7 +4,7 @@ Reconstruir el estado a la hora solicitada a partir del último corte y su líne
 
 | Quién aporta | Hechos que debe entregar cuando los vea | Uso en la previsión |
 | --- | --- | --- |
-| MAYOR | Saldos, tasas netas, capacidad, tramo protegido, vino de taberna, población y satisfacción, colas, noticias, Favor, diarias y piratería | Producción y consumo, obras, reservas objetivo, cobros verificados y próximos relojes |
+| MAYOR | Saldos, tasas netas, edificios por copia, capacidad, tramo protegido, vino de taberna, población y satisfacción, colas, noticias, Favor, diarias y piratería | Inventario fechado, producción y consumo, obras, reservas objetivo, cobros verificados y próximos relojes |
 | SHIPPER | Carga por material, barcos, estado, origen, destino, hora y recibo | Cargo en origen, carga y tránsito, descarga, ocupación y regreso |
 | GENERAL | Tropas, mantenimiento, expediciones, pueblo por isla, informe y botín efectivo | Cobertura militar, nivel y botín de referencia, bajas, recursos transportables y retorno previsto |
 | INVESTIGATOR | Puntos y ritmo de cuenta, rutas y logros científicos, academias, experimentos, Santuario y asignaciones | ETA de puntos y prerrequisitos, gasto de cristal y oro, temporizadores y efectos sobre producción |
@@ -19,7 +19,7 @@ Mantener también los hechos discretos de esos dominios en el corte, incluso cua
 
 | Entidad | Campos consumidos por el cálculo |
 | --- | --- |
-| `city:<id>` | `stocks.<material>`, `net_per_hour.<material>`, `capacity.<material>`, `protected.<material>`, `population`, `population_per_hour`, `population_capacity`, `construction.slots_available`, `construction.slots_capacity`, `worship.deity` y `worship.bonus_pct` |
+| `city:<id>` | `stocks.<material>`, `net_per_hour.<material>`, `capacity.<material>`, `protected.<material>`, `buildings.<copia>`, `building_positions.<copia>`, `population`, `population_per_hour`, `population_capacity`, `construction.slots_available`, `construction.slots_capacity`, `worship.deity` y `worship.bonus_pct` |
 | `account:<id>` | `treasury`, `gold_net_per_hour`, `research_points`, `research_per_hour`, `research.route`, `merchant_ships_available`, `merchant_ships_total`, `freighters_available`, `freighters_total`, `favor` y `favor_capacity` |
 | `island:<id>` | `barbarians.level`, `barbarians.cycle`, `barbarians.status`, `barbarians.loot`, `barbarians.defenders`, `barbarians.wall_level`, `barbarians.field_size` y `barbarians.rebuild` |
 | `deity:<id>` | `favor_donated`, `benevolence` y `daily_blessing`. IDs `pan`, `dioniso`, `tique`, `pluto`, `tea`, `hefesto`. |
@@ -28,7 +28,13 @@ Las series mantienen los sufijos `wood`, `wine`, `marble`, `crystal`, `sulfur`, 
 
 Para prever la recepción, usar la ETA como `as_of` y recuperar `free_capacity` de la serie del destino. Aplicar los compromisos de recepción ausentes de los eventos antes de pasar el margen utilizable a SHIPPER. Las lecturas pasivas de `capacity.<material>` se contrastan con el límite `maximum` de la previsión previa evaluada a la hora de lectura.
 
-`mirror` devuelve series, cobertura de datos y de recursos protegidos, conflictos, eventos sin ancla, pueblos por isla, relojes del Santuario y horario de la ruta científica. Un campo con sufijo `.timer`, como `daily.reset.timer` o `research.experiment.timer`, se puede incorporar con el mismo formato de reloj para incluirlo en los hitos. Los campos discretos no calculados siguen en la entrada fechada. Se mantiene la interfaz de `simulator.py project`/`compare` para informes anteriores o consultas de series simples. Al cargar un informe anterior que use esa entrada, revaluarlo con ese motor y `compare` usando la versión con la que se emitió.
+`mirror` devuelve series, el inventario observado, cobertura de datos y de recursos protegidos, conflictos, eventos sin ancla, pueblos por isla, relojes del Santuario y horario de la ruta científica. Un campo con sufijo `.timer`, como `daily.reset.timer` o `research.experiment.timer`, se puede incorporar con el mismo formato de reloj para incluirlo en los hitos. Los campos discretos no calculados siguen en la entrada fechada. Se mantiene la interfaz de `simulator.py project`/`compare` para informes anteriores o consultas de series simples. Al cargar un informe anterior que use esa entrada, revaluarlo con ese motor y `compare` usando la versión con la que se emitió.
+
+## Inventario observado de ciudades
+
+Usar la misma clave de copia del registro de MAYOR en `buildings.<copia>` para el nivel efectivo y `building_positions.<copia>` para la parcela. Ambos valores son enteros y se fechan de forma independiente. Conservar en el corte los campos conciliados anteriores cuando una vista parcial no los muestre. Una copia, un nivel ilegible o una parcela sin identificar quedan pendientes de evidencia en el lote. Transmitir el objetivo de una obra y su reloj como datos de construcción.
+
+`building_inventory` se indexa por ID de ciudad y clave de copia. Cada registro incluye los campos comprobados `level` y `position`, con su fecha en `field_observed_at` y su fuente en `field_source_ids`. Al contrastar un nivel o una posición con el espejo previo, `feedback` declara `last_observation` como referencia. Las obras completadas requieren evidencia antes de actualizar el nivel. Los campos observados de capacidad y tramo protegido siguen siendo las referencias para los cálculos de recepción y abastecimiento.
 
 ## Pueblos bárbaros
 

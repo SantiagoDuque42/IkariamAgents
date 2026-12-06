@@ -68,7 +68,8 @@ test('El preparador sugiere refuerzos por nivel sin retirar unidades aportadas',
   assert.ok(proposed);
   assert.equal(proposed.result.wins, 3);
   assert.equal(proposed.result.complete, true);
-  assert.equal(proposed.army.swordsman, 2);
+  assert.equal(proposed.army.swordsman, 60);
+  assert.equal(proposed.additions.swordsman, 58);
   assert.equal(proposed.additions.hoplite, proposed.army.hoplite - 1);
   assert.ok(proposed.additions.catapult > 0);
   const easy = suggestBarbarianArmy({ village: barbarianVillage(1), attacker: { army: {} }, units, profile: 'rams' });

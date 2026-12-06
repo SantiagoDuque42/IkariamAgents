@@ -56,6 +56,17 @@ function fechaDelJuego(texto) {
     + (zona === "CET" ? "+01:00" : "+02:00");
 }
 
+function detalleVeneracion(texto, dios) {
+  const bendicion = texto.match(/Bendición actual:\s*([+\d.,]+)\s*%/iu)?.[1];
+  return {
+    dios,
+    veneracion_desde: texto.match(/Veneración desde:\s*(.*?)(?=\s+Recursos por bendición:|$)/iu)?.[1] ?? null,
+    recursos_por_bendicion: entero(texto.match(/Recursos por bendición:\s*([\d.\s]+)(?=\s+Bendición|$)/iu)?.[1]?.trim()),
+    bendicion_actual_pct: bendicion ? Number(bendicion.replace(",", ".")) : null,
+    texto_original: texto
+  };
+}
+
 function estadoRenovacion(progreso, minutos, horasAviso) {
   const { puntos_donados: puntos, maximo_puntos: maximo } = progreso;
   if (!Number.isSafeInteger(puntos) || puntos < 0 || puntos > FAVOR_DONADO_MAXIMO
@@ -132,9 +143,10 @@ async function seleccionarPestana(tab, id, subirPanel) {
   await activa.waitFor({ ...ESPERA, state: "visible" });
 }
 
-async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, horasAviso = 24, subirPanel }) {
+async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, ciudadesDetalle = [], horasAviso = 24, subirPanel }) {
   if (!cuenta?.trim() || !mundo?.trim() || !/^s\d+-[a-z]{2,3}$/u.test(servidor ?? "")
       || !/^[1-9]\d*$/u.test(String(ciudad?.id)) || !ciudad?.nombre?.trim()
+      || !Array.isArray(ciudadesDetalle) || ciudadesDetalle.some(nombre => typeof nombre !== "string")
       || !Number.isFinite(horasAviso) || horasAviso < 0) {
     throw new TypeError("Indica cuenta, mundo, servidor, ciudad propia y margen de aviso válidos.");
   }
@@ -216,6 +228,7 @@ async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, horasAviso 
           return {
             nombre: texto(fila.querySelector("b")),
             benevolencia_original: texto(fila.querySelector(".gracePeriodDiv")),
+            texto_tarjeta: fila.innerText.trim(),
             progreso_original: visible(progreso) ? texto(progreso) : null,
             vellocinos: [...fila.querySelectorAll(".gracePeriodExtension [title]")].filter(visible).map(e => e.title),
             donar_disponible: visible(donar) && !donar.disabled && donar.getAttribute("aria-disabled") !== "true"
@@ -224,9 +237,12 @@ async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, horasAviso 
       };
     }, PANEL);
     const favorDisponible = entero(resumen.favor?.replace(/^Favor:\s*/iu, ""));
-    const dioses = resumen.dioses.map(dios => ({
-      ...dios, ...leerProgreso(dios), temporizador_benevolencia: temporizadorBenevolencia(dios.benevolencia_original)
-    }));
+    const dioses = resumen.dioses.map(dios => {
+      const diaria = dios.texto_tarjeta.split("\n").map(linea => linea.trim())
+        .find(linea => /^Bendición (?:diaria|temporal):\s*\d/iu.test(linea));
+      return {...dios, ...leerProgreso(dios), temporizador_benevolencia: temporizadorBenevolencia(dios.benevolencia_original),
+        temporizador_bendicion_diaria: diaria ? temporizadorBenevolencia(diaria.replace(/^Bendición (?:diaria|temporal):\s*/iu, "")) : null};
+    });
     Object.assign(informe, {
       observado_en: fechaDelJuego(resumen.reloj),
       nivel_santuario: entero(contexto.nivel),
@@ -263,21 +279,36 @@ async function leerSantuario(tab, { cuenta, mundo, servidor, ciudad, horasAviso 
     informe.venerar_observado_en = fechaDelJuego(culto.reloj);
 
     etapa = "detalle_ciudad";
-    const sede = culto.asignaciones.find(fila => fila.ciudad === ciudad.nombre);
-    if (sede?.dios && /^js_worshipCities\d+Container$/u.test(sede.control)) {
-      const fila = tab.playwright.locator(PANEL + " li").filter({ has: tab.playwright.locator("#" + sede.control) });
-      const detalle = fila.locator(".js_toggleBigContent");
-      if (!(await detalle.isVisible())) await fila.locator(".js_toggleBig").click(ESPERA);
-      await detalle.waitFor({ ...ESPERA, state: "visible" });
-      const texto = (await detalle.innerText(ESPERA)).replace(/\s+/gu, " ").trim();
-      const bendicion = texto.match(/Bendición actual:\s*([+\d.,]+)\s*%/iu)?.[1];
-      informe.detalle_ciudad = {
-        dios: sede.dios,
-        veneracion_desde: texto.match(/Veneración desde:\s*(.*?)(?=\s+Recursos por bendición:|$)/iu)?.[1] ?? null,
-        recursos_por_bendicion: entero(texto.match(/Recursos por bendición:\s*([\d.\s]+)(?=\s+Bendición|$)/iu)?.[1]?.trim()),
-        bendicion_actual_pct: bendicion ? Number(bendicion.replace(",", ".")) : null,
-        texto_original: texto
-      };
+    const solicitadas = new Set([ciudad.nombre, ...ciudadesDetalle]);
+    informe.detalles_ciudades = [];
+    informe.detalles_pendientes = [];
+    for (const destino of culto.asignaciones.filter(fila => fila.dios && solicitadas.has(fila.ciudad))) {
+      try {
+        if (!/^js_worshipCities\d+Container$/u.test(destino.control)) throw new Error("Control de ciudad no verificado");
+        const fila = tab.playwright.locator(PANEL + " li").filter({ has: tab.playwright.locator("#" + destino.control) });
+        const detalle = fila.locator(".js_toggleBigContent");
+        if (!(await detalle.isVisible())) await fila.locator(".js_toggleBig").click(ESPERA);
+        await detalle.waitFor({ ...ESPERA, state: "visible" });
+        const datos = await tab.playwright.evaluate(({ panel, control }) => {
+          const fila = document.querySelector(panel)?.querySelector("#" + control)?.closest("li");
+          return {
+            texto: fila?.querySelector(".js_toggleBigContent")?.innerText.replace(/\s+/gu, " ").trim() ?? "",
+            reloj: [...document.querySelectorAll("#container a")].map(e => e.innerText.trim())
+              .find(s => /^\d{2}\.\d{2}\.\d{4} \d{1,2}:\d{2}:\d{2} (?:CET|CEST)$/u.test(s)) ?? null,
+          };
+        }, { panel: PANEL, control: destino.control });
+        const observadoEn = fechaDelJuego(datos.reloj);
+        if (!datos.texto || !observadoEn) throw new Error("Detalle o reloj de ciudad pendiente");
+        const contenido = detalleVeneracion(datos.texto, destino.dios);
+        const observacion = {ciudad: destino.ciudad, observado_en: observadoEn, ...contenido};
+        informe.detalles_ciudades.push(observacion);
+        if (destino.ciudad === ciudad.nombre) {
+          informe.detalle_ciudad = contenido;
+          informe.detalle_observado_en = observacion.observado_en;
+        }
+      } catch {
+        informe.detalles_pendientes.push(destino.ciudad);
+      }
     }
 
     etapa = "validacion";

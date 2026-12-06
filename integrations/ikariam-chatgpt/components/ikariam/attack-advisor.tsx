@@ -67,7 +67,7 @@ export function AttackAdvisor({ units, cities, merchantCapacity = MERCHANT_CAPAC
   return <div className="hostile-response">
     <section className="panel hostile-section" aria-labelledby="hostile-heading">
       <div className="card-head"><div>
-        <h3 id="hostile-heading">{military ? 'Aviso de ataque' : 'Aviso del General'}</h3>
+        <h3 id="hostile-heading">{military ? 'Protocolo de defensa, TE ESTÁN ATACANDO' : 'Aviso del General'}</h3>
         <p>Abre el General cuando se vea en rojo y registra un movimiento entrante.</p>
       </div><button className="button secondary" type="button" onClick={reset}><RotateCcw size={16} aria-hidden="true" />Nuevo aviso</button></div>
       <label className="hostile-check"><input type="checkbox" checked={red} onChange={(event) => {

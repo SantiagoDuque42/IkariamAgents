@@ -1,9 +1,61 @@
+const espacio = /[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/gu;
+
+async function claveNoticia(fila, { cuenta, servidor }) {
+  const asunto = fila.asunto.normalize("NFC").replace(espacio, " ").trim();
+  const identidadFila = [servidor, cuenta.toLowerCase(), fila.fecha, fila.ciudad_id ?? fila.lugar,
+    [...fila.categorias].sort(), asunto];
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(identidadFila)));
+  return Array.from(new Uint8Array(hash).slice(0, 10), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function parcelaDeObra(fila) {
+  if (!/^¡Tu edificio .+ ha sido (?:construido|ampliado al nivel \d+)!/u.test(fila.asunto)) return null;
+  const enlaces = fila.enlaces.filter(enlace => enlace.ciudad_id === fila.ciudad_id
+    && enlace.edificio_id && Number.isInteger(enlace.posicion));
+  return enlaces.length === 1 ? enlaces[0].posicion : null;
+}
+
+function parcelasArchivadas(log) {
+  return new Map(log.slice(1).filter(f => /^[\da-f]{20}$/u.test(f[14] ?? '') && Number.isInteger(f[13]))
+    .map(f => [f[14], f[13]]));
+}
+
+function distinguirParcelas(filas, archivadas = new Map()) {
+  const grupos = new Map();
+  for (const fila of filas) {
+    const base = fila.clave_original ?? fila.clave;
+    if (!grupos.has(base)) grupos.set(base, []);
+    grupos.get(base).push(fila);
+  }
+  const pendientes = [];
+  const alternativas = new Map();
+  for (const [clave, grupo] of grupos) {
+    const parcelas = grupo.map(parcelaDeObra);
+    if (grupo.length === 1 && (parcelas[0] === null || !archivadas.has(clave))) continue;
+    if (parcelas.includes(null) || new Set(parcelas).size !== parcelas.length) {
+      pendientes.push(clave);
+      continue;
+    }
+    const primera = archivadas.get(clave) ?? Math.min(...parcelas);
+    for (const fila of grupo) {
+      const parcela = parcelaDeObra(fila);
+      const estable = parcela === primera ? clave : `${clave}-p${parcela}`;
+      alternativas.set(fila, { ...fila, clave: estable, clave_original: clave });
+    }
+  }
+  return { filas: filas.map(fila => alternativas.get(fila) ?? fila), pendientes };
+}
+
 // Compatible con el objeto Tab del navegador de ChatGPT Work.
-async function leerNoticiasCiudad(tab, { cuenta, mundo, servidor, corte, iconosVerificados = {} }) {
+async function leerNoticiasCiudad(tab, { cuenta, mundo, servidor, corte, iconosVerificados = {},
+  maxPaginas = Infinity, logArchivado = [] }) {
   if (!cuenta?.trim() || !mundo?.trim() || !/^s\d+-[a-z]{2,3}$/u.test(servidor ?? "")) {
     throw new TypeError("Indica la cuenta, el mundo y el código de servidor verificados.");
   }
 
+  if (maxPaginas !== Infinity && (!Number.isInteger(maxPaginas) || maxPaginas < 1)) {
+    throw new TypeError("El número máximo de páginas debe ser positivo.");
+  }
   const timeoutMs = 8_000;
   const minimoSolapamiento = 3;
   const origen = `https://${servidor}.ikariam.gameforge.com`;
@@ -23,26 +75,14 @@ async function leerNoticiasCiudad(tab, { cuenta, mundo, servidor, corte, iconosV
   const asesor = tab.playwright.locator("#advCities #js_GlobalMenu_cities");
   const tabla = tab.playwright.locator("#inboxCity");
   const anterior = corte?.verified_cursor;
+  const archivadas = parcelasArchivadas(logArchivado);
   const clavesGuardadas = anterior?.newest_keys;
-  const puedeSerIncremental = corte?.status === "complete"
+  const puedeSerIncremental = ["complete", "checked_prefix"].includes(corte?.status)
     && Number.isInteger(corte.counter_seen) && corte.counter_seen >= 0
     && Array.isArray(clavesGuardadas) && clavesGuardadas.length >= minimoSolapamiento
     && clavesGuardadas.every(x => typeof x === "string" && x.length > 0)
     && new Set(clavesGuardadas).size === clavesGuardadas.length;
   const categoriasEsperadas = ["Milicia", "Mercancías", "Producción", "Espionaje", "Diplomacia", "Noticias", "Piratería"];
-  const utf8 = new TextEncoder();
-  const espacio = /[\u0009-\u000d\u001c-\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/gu;
-  const normalizar = (texto) => texto.normalize("NFC").replace(espacio, " ").trim();
-
-  async function clave(fila) {
-    const identidadFila = [
-      servidor, cuenta.toLowerCase(), fila.fecha, fila.ciudad_id ?? fila.lugar,
-      [...fila.categorias].sort(), normalizar(fila.asunto)
-    ];
-    const hash = await crypto.subtle.digest("SHA-256", utf8.encode(JSON.stringify(identidadFila)));
-    return Array.from(new Uint8Array(hash).slice(0, 10), b => b.toString(16).padStart(2, "0")).join("");
-  }
-
   async function capturarPagina() {
     const pagina = await tab.playwright.evaluate(() => {
       const panel = document.querySelector("#tab_tradeAdvisor");
@@ -124,12 +164,15 @@ async function leerNoticiasCiudad(tab, { cuenta, mundo, servidor, corte, iconosV
     if (!pagina) throw Error("La vista de Noticias de la ciudad no está disponible.");
     return {
       ...pagina,
-      filas: await Promise.all(pagina.filas.map(async fila => ({ ...fila, clave: await clave(fila) })))
+      filas: await Promise.all(pagina.filas.map(async fila => ({ ...fila, clave: await claveNoticia(fila, identidad) })))
     };
   }
 
   const todasLasCategorias = (pagina) => categoriasEsperadas.every(c => pagina.categorias.includes(c));
-  const coincide = (filas, claves) => filas.length >= claves.length && claves.every((c, i) => filas[i].clave === c);
+  const coincide = (filas, claves) => filas.length >= claves.length && claves.every((c, i) => {
+    const fila = filas[i];
+    return fila.clave === c || (parcelaDeObra(fila) !== null && `${fila.clave}-p${parcelaDeObra(fila)}` === c);
+  });
 
   async function abrirPrimera(desdeOtraPagina = false) {
     await asesor.click({ timeoutMs });
@@ -212,13 +255,16 @@ async function leerNoticiasCiudad(tab, { cuenta, mundo, servidor, corte, iconosV
           comprobarPagina(pagina, contador, inicio, ancho);
           paginas.push(pagina);
           filasLeidas.push(...pagina.filas.map(fila => ({ ...fila, pagina: paginas.length })));
-          const posiblesNuevas = contador - (corte?.counter_seen ?? 0);
-          if (puedeSerIncremental && posiblesNuevas >= 0
-            && coincide(filasLeidas.slice(posiblesNuevas), clavesGuardadas)) {
-            nuevasAntesDelCorte = posiblesNuevas;
-            break;
+          if (puedeSerIncremental) {
+            const clavesDePaso = distinguirParcelas(filasLeidas, archivadas).filas;
+            const inicioCorte = clavesDePaso.findIndex(fila => coincide([fila], clavesGuardadas.slice(0, 1)));
+            // Old notices can expire while new ones arrive, with no predictable counter change.
+            if (inicioCorte >= 0 && coincide(clavesDePaso.slice(inicioCorte), clavesGuardadas)) {
+              nuevasAntesDelCorte = inicioCorte;
+              break;
+            }
           }
-          if (!pagina.siguiente) break;
+          if (!pagina.siguiente || paginas.length === maxPaginas) break;
           await tabla.getByRole("link", { name: /^próximos\s+\d+/iu }).click({ timeoutMs });
           await tabla.getByText(new RegExp(`^\\s*${inicio + ancho}\\s*[-–]\\s*\\d+\\s*$`, "u"))
             .waitFor({ state: "visible", timeoutMs });
@@ -252,19 +298,16 @@ async function leerNoticiasCiudad(tab, { cuenta, mundo, servidor, corte, iconosV
         sobrevenidas = cabecera.filas.slice(0, diferencia).map(fila => ({ ...fila, pagina: null }));
       }
 
-      const observadas = [...sobrevenidas, ...filasLeidas];
-      const vistas = new Set();
-      const colisiones = new Set();
-      for (const { clave } of observadas) {
-        if (vistas.has(clave)) colisiones.add(clave);
-        vistas.add(clave);
-      }
-      if (colisiones.size) {
-        return terminar("requiere_conciliacion", cabecera, paginas, observadas, { colisiones: [...colisiones] });
+      const { filas: observadas, pendientes } = distinguirParcelas([...sobrevenidas, ...filasLeidas], archivadas);
+      if (pendientes.length) {
+        return terminar("requiere_conciliacion", cabecera, paginas, observadas, { colisiones: pendientes });
       }
       const incremental = nuevasAntesDelCorte >= 0;
-      const filas = incremental ? [...sobrevenidas, ...filasLeidas.slice(0, nuevasAntesDelCorte)] : observadas;
-      return terminar(incremental ? "incremental" : "completo", cabecera, paginas, filas, {
+      const prefijo = !incremental && pagina.siguiente;
+      const filas = incremental ? observadas.slice(0, sobrevenidas.length + nuevasAntesDelCorte) : observadas;
+      return terminar(incremental ? "incremental" : prefijo ? "prefijo_verificado" : "completo", cabecera, paginas, filas, {
+        continuidad: incremental ? "solapamiento" : prefijo ? "pendiente" : anterior ? "sin_solapamiento" : "ventana_visible",
+        ultima_fila_verificada: observadas.at(-1)?.clave ?? null,
         contador_inicial: contador,
         avisos_durante_lectura: sobrevenidas.length,
         solapamiento: incremental ? clavesGuardadas.length : 0,
@@ -292,4 +335,4 @@ async function leerNoticiasCiudad(tab, { cuenta, mundo, servidor, corte, iconosV
   }
 }
 
-export { leerNoticiasCiudad };
+export { leerNoticiasCiudad, claveNoticia, distinguirParcelas, parcelaDeObra, parcelasArchivadas };

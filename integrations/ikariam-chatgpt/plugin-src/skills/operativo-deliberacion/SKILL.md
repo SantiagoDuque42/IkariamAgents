@@ -5,7 +5,11 @@ description: "Genera alternativas operativas de Ikariam con los asesores económ
 
 # Deliberación operativa
 
+Comparar los cursos viables de todos los planes vigentes con una escala común para el corte. Estimar qué cambia al actuar, esperar o reservar el presupuesto para otra opción. Proporcionar a ARBITRAJE `impact`, `delay_cost`, `opportunity_cost`, el motivo, sus referencias y el último inicio útil si está respaldado. Identificar con el mismo `exclusive_group` las acciones alternativas para una necesidad indivisible. Evitar contar dos veces el mismo beneficio entre propuestas compatibles.
+
 Recibir propuestas de SPY, DIPLOMAT, GENERAL, INVESTIGATOR y SHIPPER según la responsabilidad declarada en el registro. Coordinar los especialistas existentes sin sustituir la identidad del módulo dueño.
+
+Para abastecimiento propio, pedir a [SHIPPER](../operativo-shipper/references/flota-y-recibos.md) una propuesta conjunta con los faltantes de proyectos, las reposiciones útiles y la flota común. Darle los plazos, previsiones de recepción y compromisos de GENERAL y de rutas comerciales. Si una nueva lectura libera barcos, actualizar el corte y volver a comparar los pendientes. Mantener el ID de la necesidad en cada propuesta de transporte.
 
 Recibir un `snapshot` validado y leer el contrato `proposal` de [contratos comunes](../operativo-orquestador/references/contratos.schema.json). Resolver solo los dominios relevantes.
 
@@ -30,7 +34,13 @@ Entregar `proposal` al arbitraje. Las alternativas no reservan materiales, barco
 
 Al proponer una acción que pueda afectar una relación, aplicar el [canal de DIPLOMAT](../operativo-diplomat/references/canal-operativo.md) y especificar identidad, tipo de acción y destino verificados. Pasar a arbitraje las alternativas compatibles y sus dependencias. Señalar las exclusiones y dudas con referencia al pacto o instrucción.
 
-En turnos con farmeo bárbaro activo en `ops-config-v1.account_preferences.barbarian_farming`, incluir la alternativa de GENERAL entre las primeras propuestas logísticas cuando la aldea sea elegible. Indicar isla y origen, victoria estimada, materiales y oro previstos, mercantes necesarios, tiempos y compromiso de disponibilidad hasta el retorno. Si está bloqueada, exponer el motivo al arbitraje y evaluar las alternativas del turno.
+En turnos con farmeo bárbaro activo en `ops-config-v1.account_preferences.barbarian_farming`, incluir la alternativa de GENERAL al comparar los usos de la flota cuando la aldea sea elegible. Indicar isla y origen, victoria estimada, materiales y oro previstos, mercantes necesarios, tiempos y compromiso de disponibilidad hasta el retorno. Si está bloqueada, exponer el motivo al arbitraje y evaluar las alternativas del turno.
+
+Excluir los datos del [catálogo informativo](../operativo-diplomat-drive/references/catalogo-informativo.md) cuando el modo de la cuenta sea `information_only` o no conste. Las peticiones del Drive solo pueden generar propuestas con un modo `planning` vigente y autorizado.
+
+## Hitos del plan operativo
+
+Usar [Plan operativo](../operativo-planificacion/SKILL.md) para vincular cada propuesta a su hito, plazo, cantidad y dependencia. Preparar con SHIPPER las cargas que puedan llegar antes del inicio previsto. Pedir a los módulos alternativas compatibles y comparar su efecto sobre la fecha del hito, incluidos la carga, los retornos y las obras anteriores. Llevar a arbitraje las propuestas con el corte y los presupuestos vigentes.
 
 ## UPGRADERS propios
 

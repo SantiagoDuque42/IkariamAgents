@@ -1,0 +1,14 @@
+{
+  "server": "s74-es",
+  "coverage": {
+    "from": "2026-01-01T00:00:00Z",
+    "through": "2026-01-01T00:00:00Z",
+    "mapped": 0,
+    "total": 0
+  },
+  "mapSources": [],
+  "workbookUrl": "",
+  "scoreSource": "",
+  "scoreAt": "2026-01-01T00:00:00Z",
+  "alliances": []
+}

@@ -20,7 +20,7 @@ la identidad actual del jugador, la ciudad y su afiliación. Guardar
 `city_id`, `target_source_ref` y `target_observed_at` tras confirmarlos. Los
 nombres y las coordenadas sirven para localizar la ficha, y el ID verificado
 vincula el candidato con los informes. Reunir los candidatos cuya identidad
-verificada coincida, conservando las filas originales; dos «Polis» en islas
+verificada coincida, conservando las filas originales; dos «Marmoria» en islas
 distintas siguen siendo dos ciudades. Guardar estado y motivo al descartar.
 Revisar los candidatos activos por prioridad de la hoja.
 
@@ -45,7 +45,7 @@ y conservar el código canónico en el corte. Un ejemplo de petición:
 ```json
 {
   "id": "consulta-de-general",
-  "target": {"city_id": "101", "player_alias": "Ejemplo", "island": "12:34"},
+  "target": {"city_id": "101", "player_alias": "Ejemplo", "island": "18:30"},
   "target_observed_at": "2026-11-27T16:00:00+01:00",
   "target_source_ref": "captura de ejemplo",
   "mode": "incoming_attack",

@@ -1,0 +1,32 @@
+# Corte del plan operativo
+
+El plan usa el corte fechado, los objetivos registrados y la cronología de compromisos. Un cálculo local es reproducible con `node skills/operativo-planificacion/scripts/calcular-plan.mjs < corte.json`. El [contrato de entrada](../scripts/plan-operativo.d.mts) describe las series y el orden de eventos.
+
+## Datos que aporta cada módulo
+
+| Responsable | Datos de planificación |
+| --- | --- |
+| MAYOR | Inventario por parcela, nivel terminado, cotización del nivel, obra activa, cola y último fin estimado. |
+| SIMULADOR | Saldo inicial, tasa y límite de vigencia por material, reserva de origen, capacidad y entradas y gastos con fecha. |
+| SHIPPER | Opciones fechadas de origen, salida, liberación del puerto, llegada y regreso, carga y mercantes. |
+| Otros especialistas | Dependencias, plazos, efectos y alternativas que afectan el próximo turno o compiten con el hito. |
+| ORQUESTRADOR | Identidad, revisiones comunes, objetivo, siguiente turno, orden de prioridades y último avance confirmado. |
+
+Para compartir datos adicionales con el cuartel y `get_operational_plan`, actualizar la nota `ops-planificacion-evidencia-v1` de la misma cuenta con `save_entry` y su revisión observada. Usar `schema_version: "1.0.0"`, `account_id`, `world`, `snapshot_id` de ESTADO, `observed_at` y `revisions`. Incluir `note:ops-state-v1` y `city:<id>` por cada origen o destino en los datos aportados. Una revisión nueva de una ciudad invalida sus series, cotizaciones, colas y las rutas que la usan, no los datos independientes. Un cambio del corte o de una dependencia global exige refrescar el cálculo. `evidenceQuality` describe los campos rechazados con fuente, observación, vigencia y motivo. Incluir solo los datos que cambien las próximas decisiones.
+
+- `quotes` contiene `cityId`, `building`, `level`, `cost`, `durationSeconds`, `source` y `validUntil`. El coste incluye todos los materiales de esa mejora. Una referencia de inventario se usa como estimación hasta verificar su cotización.
+- `queues` contiene `cityId`, `observedAt`, `freeAt` y `jobs`. `freeAt` es el final previsto de la última obra o la lectura que acredita cola vacía. Cada obra contiene `building`, `level`, `rank`, `phase` (`active` o `queued`), `cost`, `startsAt` y `endsAt`. Añadir en `idempotencyKeys` solo los compromisos representados por esos débitos futuros. Una obra activa ya debitada conserva su fin previsto.
+- `series` admite los tramos vigentes de SIMULADOR con `cityId`, `material`, `observedAt`, `validUntil`, `stock`, `rate`, `capacity` y `floor`. La tasa es neta por hora. El `floor` de la serie es el mínimo operativo antes de añadir compromisos y reservas comerciales ya registrados. La serie se ancla antes de los movimientos que se proyectan después. Acortar su vigencia cuando cambie el régimen de producción, consumo o capacidad.
+- `routes` y `fleet` utilizan el contrato local. Cada ruta es una carga completa evaluada por SHIPPER, con la salida en un turno viable, los tiempos completos del viaje y evidencia fechada. En `fleet.free` descontar reservas de otras acciones que aún no estén reflejadas en el indicador. Incluir en `fleet.returns` solo retornos de mercantes que siguen ocupados en el ancla.
+
+## Calcular y arbitrar
+
+Para calcular altas de Depósitos en local, aportar `storage.buildingsByCity` con los niveles por clave de edificio y copia registrados por MAYOR. Las altas en cola se cuentan a partir de los hitos activos y en espera de nivel 1. Copiar las excepciones expresas de la cuenta, por ciudad, a `storage.manualExceptions`.
+
+El [plan Premium - Mercader](../../operativo-orquestador/references/premium-mercader.md) calcula su acopio con `planPremiumIntake`. Usar el corte de recursos y los eventos de obra y transporte del mismo intervalo. Pasar las entregas comerciales pendientes por origen en `tradeReserve` si no están incluidas ya en el mínimo disponible. En el cuartel, ambos modelos de inversión y acopio leen el mismo presupuesto comprometido: se deduplican por ID los movimientos y los débitos de cola, y las reservas de propuestas posteriores no vuelven a gastar esos recursos. El acopio aplica producción, cargos y llegadas en orden; nunca suma el contenido que rebosa. `candidates` indica disponibilidades orientativas para revisar; `routeCandidates` contrasta alternativas fechadas, con llegada y regreso separados y sin pisar reservas, recursos o espacio en ciudades propias. No sustituye la verificación previa de SHIPPER ni la programación autorizada. En pedidos aliados no se exige verificar el espacio en destino.
+
+El módulo devuelve `milestones` con coste, presupuesto, dependencias y fecha de finalización estimada, y `actions` con la primera oportunidad y el último plazo conocido. Una serie sin tasa vigente deja pendiente el saldo previsto y conserva los faltantes de la observación como referencia. Las duraciones y fechas de las obras que ya están en la cola siguen visibles para conciliación. Separar `queueVacancyAt` (primer hueco conocido), `materialDeadline` (necesidad de saldo o débito previsto) y `nextTurnAt` (turno confirmado, no una proyección). `timing: late` señala una verificación posterior a su plazo. Una obra nueva que no puede comenzar dentro de su plazo aparece como `deadline_unreachable`, nunca como una orden puntual.
+
+Los planes de 24 horas, siete días y 30 días usan las mismas alternativas y compromisos. Las horas exactas de turnos proceden de una programación conocida. El resto de fechas describe ventanas calculadas. Las rutas parciales identifican la carga que falta tras la tanda. El crédito de restos en tránsito requiere una proyección vinculada a un movimiento ya emitido y la comprobación de la llegada antes de gastar el material.
+
+En cada turno, pedir a los módulos competentes que transformen las acciones elegibles en propuestas del mismo `snapshot`. En el motivo de la acción, conservar la clave de la obra y los plazos. Registrar en el diario la alternativa descartada y qué fecha se desplazaría si se eligiera. De 08:00 a 20:00 (hora de Madrid) comparar una salida útil al regreso de mercantes con los hitos de obra, Teatro y Rapiña; no usar la llegada de mercancías como prueba del regreso. De 20:00 a 08:00 se mantiene el descanso de 90–120 minutos desde el cierre, y el modelo no adelanta el turno por su cuenta. Una obra bloqueada puede generar una lectura de MAYOR, una alternativa logística o un paso previo de capacidad. La factibilidad inmediata pasa por ARBITRAJE y las autorizaciones y recibos habituales.

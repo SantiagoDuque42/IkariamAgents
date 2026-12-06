@@ -30,6 +30,8 @@ Para localizar talleres y revisar mejoras de unidades y barcos, usar [el recorri
 
 Para revisar el Santuario, el Favor o la Benevolencia, seguir [el procedimiento](references/santuario-bendiciones.md) y usar [el lector del Santuario](scripts/santuario-bendiciones.mjs) en la pestaña autenticada. Cruzar los puntos donados y el contador de **Vista general** con las ciudades asignadas en **Venerar**. A 1.000/1.000, esperar a observar la bajada. A 900/1.000, proponer una sola donación de 100 de Favor para recuperar el máximo y renovar la Benevolencia. Entregar la propuesta y su coste a ORQUESTRADOR. Conciliar la barra, el saldo y el nuevo contador tras una renovación observada.
 
+Atender la cola de SIMULADOR en los turnos con acceso. Usar `ciudadesDetalle` al leer el Santuario para las ciudades que requieran el porcentaje efectivo. Entregar saldo de Favor, temporizadores identificables, asignaciones y porcentajes con la hora de cada lectura. Para investigación, aportar saldo, ritmo y prerrequisitos vigentes. Si hay varios objetivos candidatos, enviar `research_options` mediante `empire.py collect`. Pasar `route` para la ruta realmente seleccionada por el titular. Cada opción proyecta los puntos desde el mismo saldo inicial.
+
 ## Integración
 
 Para coordinar con otras personas una activación de templo o maravilla, consultar en el canal la isla y ventana acordadas. Contrastar las condiciones del juego antes de proponer la acción. Ver [canal operativo de DIPLOMAT](../operativo-diplomat/references/canal-operativo.md).
