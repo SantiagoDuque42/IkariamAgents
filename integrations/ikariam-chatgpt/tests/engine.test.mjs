@@ -47,7 +47,10 @@ test('Conocimiento completo y búsqueda española con acentos',()=>{
  assert.ok(searchKnowledge(kb,'Cronos',3).some(x=>x.id==='versiones'));
  for(const m of kb.modules)for(const id of m.source_ids)assert.ok(kb.sources.some(s=>s.id===id));
  for(const t of toolDefinitions)assert.ok(t.inputSchema&&t.description&&t.annotations);
- assert.equal(toolDefinitions.length,14);
+ assert.ok(toolDefinitions.find(tool=>tool.name==='get_trade').annotations.readOnlyHint);
+ assert.equal(toolDefinitions.find(tool=>tool.name==='save_trade').annotations.readOnlyHint,false);
+ assert.equal(new Set(toolDefinitions.map(t=>t.name)).size,toolDefinitions.length);
  assert.ok(toolDefinitions.some(t=>t.name==='combat_catalog'&&t.annotations.readOnlyHint));
  assert.ok(toolDefinitions.some(t=>t.name==='simulate_battle'&&t.annotations.readOnlyHint));
+ assert.ok(toolDefinitions.some(t=>t.name==='evaluate_barbarian_campaign'&&!t.annotations.readOnlyHint));
 });
