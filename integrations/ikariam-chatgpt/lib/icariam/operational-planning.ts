@@ -178,38 +178,126 @@ function readEvidence({ account, cities, entries }: Context, state: Record<strin
   return { data: valid, quality: quality(issues.length ? 'partial' : 'usable') };
 }
 
-function transportEvents(entries: Entry[], cityIds: Set<string>, now: number) {
+type VerifiedTransport = {
+  id: string; originId: string; destinationId: string; cargo: Cargo; ships: number | null;
+  observedAt: string; departureAt: string | null; arrivalAt: string | null; returnAt: string | null;
+  deliveredAt: string | null; deliveryEventAt: string | null; returnedAt: string | null; cancelledAt: string | null;
+  stage: 'loading' | 'sailing' | 'delivered' | 'returned' | 'cancelled';
+  receiptId: string; orderKey: string | null;
+};
+
+function transportEvents(entries: Entry[], cityIds: Set<string>, account: AccountRecord, now: number) {
   const events: ResourceEvent[] = [];
   const matched = new Set<string>();
   const overdue: ResourceEvent[] = [];
-  for (const row of reportRows(entries, 'transporte-')) {
+  const movements = new Map<string, VerifiedTransport>();
+  const conflicts = new Set<string>();
+  const firstStamp = (...options: unknown[]) => options.map(stamp).find((at) => at != null) ?? null;
+  const observed = (at: string | null) => at != null && Date.parse(at) <= now ? at : null;
+  const firstId = (...options: unknown[]) => options.find((v): v is string => typeof v === 'string' && v.length > 0) ?? null;
+  const stateRank = { loading: 0, sailing: 1, delivered: 2, returned: 3, cancelled: 3 } as const;
+
+  for (const row of entries) {
+    const legacy = row.record_id.startsWith('transporte-');
+    if (row.kind !== 'report' || (!legacy && !row.record_id.startsWith('ops-receipt-')) || row.account_id !== account.record_id) continue;
     const data = contentFields(row.data.content);
+    if ((data.account_id != null && data.account_id !== account.record_id)
+        || (data.world != null && data.world !== account.data.world)) continue;
     const action = fields(data.action);
     const proof = fields(data.proof);
-    const cargoData = cargo.safeParse(action.cargo);
-    const origin = action.city_id;
-    const destination = action.destination_city_id;
-    const issued = stamp(proof.at);
-    const eta = stamp(proof.eta);
-    const movement = proof.movement_id;
-    if (action.type !== 'transport_goods' || typeof movement !== 'string' || row.record_id !== 'transporte-' + movement
-      || typeof origin !== 'string' || typeof destination !== 'string' || !cityIds.has(origin) || !cityIds.has(destination)
-      || !issued || Date.parse(issued) > now || !cargoData.success) continue;
-    if (!['in_progress', 'done'].includes(row.data.status ?? '')) continue;
-    if (typeof data.idempotency_key === 'string') matched.add(data.idempotency_key);
-    events.push({ id: movement + ':out', cityId: origin, at: issued,
-      delta: Object.fromEntries(Object.entries(cargoData.data).map(([key, amount]) => [key, -amount])) });
-    const delivery = fields(fields(data.milestones).delivered);
-    const deliveredAt = stamp(delivery.observed_at);
-    if (deliveredAt && Date.parse(deliveredAt) <= now) {
-      events.push({ id: movement + ':in', cityId: destination, at: deliveredAt, delta: cargoData.data });
-    } else if (eta && (row.data.status === 'in_progress' || row.data.status === 'done')) {
-      const event = { id: movement + ':in', cityId: destination, at: eta, delta: cargoData.data };
-      if (Date.parse(eta) > now && row.data.status === 'in_progress') events.push(event);
+    const stages = fields(data.milestones);
+    const load = fields(stages.verified_loading ?? stages.loading);
+    const sail = fields(stages.verified_sailing ?? stages.sailing);
+    const received = fields(stages.delivered ?? stages.delivery ?? stages.arrival);
+    const returned = fields(stages.returned ?? stages.fleet_return ?? stages.return);
+    const cancelled = fields(stages.cancelled ?? stages.recalled);
+    const phase = data.last_verified_milestone ?? stages.latest ?? data.stage;
+    const movement = firstId(data.movement_id, load.movement_id, sail.movement_id, proof.movement_id);
+    const origin = firstId(action.city_id, data.origin_city_id, data.origin);
+    const destination = firstId(action.destination_city_id, data.destination_city_id, data.destination);
+    const cargoData = cargo.safeParse(action.cargo ?? data.cargo);
+    if (!movement || !/^[0-9]+$/.test(movement) || !origin || !destination || origin === destination
+        || !cityIds.has(origin) || !cityIds.has(destination) || !cargoData.success
+        || !Object.values(cargoData.data).some((amount) => amount != null && amount > 0)) continue;
+    if (legacy && (row.record_id !== 'transporte-' + movement || action.type !== 'transport_goods'
+        || !['in_progress', 'done', 'cancelled'].includes(row.data.status ?? ''))) continue;
+    if (!legacy && action.type != null && action.type !== 'transport_goods') continue;
+
+    const depart = observed(firstStamp(load.observed_at, sail.observed_at, legacy ? proof.at : null,
+      ['verified_loading', 'loading', 'verified_sailing', 'sailing'].includes(String(phase)) ? proof.observed_at ?? data.observed_at : null));
+    const closedPhases = ['delivered_and_merchants_released', 'delivered_and_merchant_fleet_released', 'delivered_returned'];
+    const latest = fields(data.latest_milestone);
+    const close = [
+      ...closedPhases.map((key) => fields(stages[key])),
+      ...(closedPhases.includes(String(latest.stage)) ? [latest] : []),
+    ].find((candidate) => (candidate.movement_id == null || candidate.movement_id === movement)
+      && observed(stamp(candidate.observed_at)));
+    const reconciled = fields(data.delivery_reconciliation);
+    const deliveryProof = reconciled.state === 'confirmed' && reconciled.movement_id === movement ? reconciled : {};
+    const delivery = observed(firstStamp(received.observed_at, received.occurred_at, received.occurred_local,
+      deliveryProof.confirmed_at, close?.observed_at, phase === 'delivered' ? proof.observed_at : null));
+    const deliveryEventAt = delivery && observed(firstStamp(received.occurred_at, received.occurred_local, received.event_at,
+      deliveryProof.arrived_local, close?.time, legacy ? received.observed_at : null));
+    const back = observed(firstStamp(returned.observed_at, close?.observed_at, phase === 'returned' ? proof.observed_at : null));
+    const cancellation = observed(firstStamp(cancelled.observed_at, ['cancelled', 'recalled', 'cancelled_without_effect'].includes(String(phase))
+      ? proof.observed_at ?? data.observed_at : null));
+    const seen = cancellation ?? back ?? delivery ?? depart;
+    if (!seen) continue;
+    const stage = cancellation ? 'cancelled' : back ? 'returned' : delivery ? 'delivered'
+      : Object.keys(sail).length || phase === 'sailing' || phase === 'verified_sailing' || legacy ? 'sailing' : 'loading';
+    const arrivalAt = firstStamp(data.eta_estimated, sail.arrival_estimate, load.arrival_estimate, proof.arrival_estimate, proof.eta);
+    const returnAt = firstStamp(data.return_estimated, sail.return_estimate, load.return_estimate, proof.return_estimate);
+    const shipCount = number(data.merchant_ships ?? data.ships ?? sail.ships ?? load.ships ?? proof.ships);
+    const next: VerifiedTransport = {
+      id: movement, originId: origin, destinationId: destination, cargo: cargoData.data,
+      ships: shipCount != null && Number.isSafeInteger(shipCount) && shipCount > 0 ? shipCount : null,
+      observedAt: seen, departureAt: depart,
+      arrivalAt: arrivalAt && (!depart || Date.parse(arrivalAt) >= Date.parse(depart)) ? arrivalAt : null,
+      returnAt: returnAt && (!arrivalAt || Date.parse(returnAt) >= Date.parse(arrivalAt)) ? returnAt : null,
+      deliveredAt: delivery, deliveryEventAt, returnedAt: back, cancelledAt: cancellation, stage, receiptId: row.record_id,
+      orderKey: firstId(data.idempotency_key),
+    };
+    const previous = movements.get(movement);
+    if (previous && (previous.originId !== origin || previous.destinationId !== destination
+        || MATERIALS.some((key) => (previous.cargo[key] ?? 0) !== (next.cargo[key] ?? 0))
+        || (previous.cancelledAt && next.deliveredAt) || (next.cancelledAt && previous.deliveredAt))) {
+      conflicts.add(movement);
+      continue;
+    }
+    const takeNext = !previous || stateRank[next.stage] > stateRank[previous.stage]
+      || (stateRank[next.stage] === stateRank[previous.stage] && Date.parse(seen) >= Date.parse(previous.observedAt));
+    const primary = takeNext ? next : previous;
+    const secondary = takeNext ? previous : next;
+    movements.set(movement, {
+      ...primary, ships: primary.ships ?? secondary?.ships ?? null, departureAt: primary.departureAt ?? secondary?.departureAt ?? null,
+      deliveredAt: primary.deliveredAt ?? secondary?.deliveredAt ?? null,
+      deliveryEventAt: primary.deliveryEventAt ?? secondary?.deliveryEventAt ?? null,
+      returnedAt: primary.returnedAt ?? secondary?.returnedAt ?? null,
+      orderKey: primary.orderKey ?? secondary?.orderKey ?? null,
+    });
+  }
+
+  for (const item of movements.values()) {
+    if (conflicts.has(item.id) || item.cancelledAt) continue;
+    if (item.orderKey) matched.add(item.orderKey);
+    if (item.departureAt) events.push({ id: item.id + ':out', cityId: item.originId, at: item.departureAt,
+      delta: Object.fromEntries(Object.entries(item.cargo).map(([key, amount]) => [key, -amount])) });
+    if (item.deliveryEventAt) events.push({ id: item.id + ':in', cityId: item.destinationId, at: item.deliveryEventAt, delta: item.cargo });
+    else if (item.deliveredAt || item.returnedAt) {
+      // A late verification can confirm the outcome without locating the
+      // physical delivery relative to a stock reading. Do not credit it twice.
+      overdue.push({ id: item.id + ':in', cityId: item.destinationId,
+        at: (item.deliveredAt ?? item.returnedAt)!, delta: item.cargo });
+    } else {
+      const event = { id: item.id + ':in', cityId: item.destinationId, at: item.arrivalAt ?? item.observedAt, delta: item.cargo };
+      if (item.arrivalAt && Date.parse(item.arrivalAt) > now) events.push(event);
       else overdue.push(event);
     }
   }
-  return { events, matched, overdue };
+  const visible = [...movements.values()].filter((item) => !conflicts.has(item.id) && !item.cancelledAt && !item.returnedAt
+      && now - Date.parse(item.observedAt) <= DAY)
+    .sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt));
+  return { events, matched, overdue, visible, observedIds: new Set(movements.keys()) };
 }
 
 function modelQueues(planning: PlanningState, entries: Entry[], evidence: ReturnType<typeof readEvidence>['data'], now: number) {
@@ -217,6 +305,7 @@ function modelQueues(planning: PlanningState, entries: Entry[], evidence: Return
   const receipts = reportRows(entries, 'ops-receipt-').map((entry) => contentFields(entry.data.content));
   for (const project of planning.growthPlans) {
     if (!project.observedAt || !project.queueSlots || Date.parse(project.observedAt) > now
+      || now - Date.parse(project.observedAt) > DAY
       || Date.parse(project.observedAt) <= Date.parse(queues.get(project.cityId)?.observedAt ?? '1970-01-01')) continue;
     const last = project.queue.at(-1);
     const freeAt = project.queue.length === project.queueSlots.occupied
@@ -367,7 +456,7 @@ export function operationalPlan(context: Context, now = Date.now(), turnOpen = f
   const deadlines = fields(contentFields(boardRecord?.data.content).operational_deadlines);
   const queues = modelQueues(planning, entries, evidence, now);
   const owned = new Set(cities.map((city) => city.record_id));
-  const transport = transportEvents(entries, owned, now);
+  const transport = transportEvents(entries, owned, account, now);
   const represented = new Set([...transport.matched, ...[...queues.values()].flatMap((queue) => queue.chargedKeys)]);
   const { series, observed } = modelSeries(cities, planning, activeClaims(state, represented), transport.overdue, evidence, now, context.tradeReserve ?? {});
   const references = account.record_id === inventory.accountId ? inventory.cities as Record<string, CityReference> : {};
@@ -473,7 +562,8 @@ export function operationalPlan(context: Context, now = Date.now(), turnOpen = f
   const buildingsByCity = Object.fromEntries(cities.flatMap((city) => city.data.buildings && Object.keys(city.data.buildings).length
     ? [[city.record_id, city.data.buildings] as const] : []));
   const nextTurnAt = turnOpen ? asOf : schedule.schedule_status === 'verified' ? stamp(schedule.next_run_time) : null;
-  const routes = (evidence?.routes ?? []).filter((row) => owned.has(row.originId) && owned.has(row.destinationId));
+  const routes = (evidence?.routes ?? []).filter((row) => !transport.observedIds.has(row.id)
+    && owned.has(row.originId) && owned.has(row.destinationId));
   const input: PlanInput = {
     asOf, nextTurnAt,
     milestones: [...work.values()], queueFreeAt, series, events: datedEvents,
@@ -482,6 +572,15 @@ export function operationalPlan(context: Context, now = Date.now(), turnOpen = f
     storage: { buildingsByCity, manualExceptions: planning.storageExceptions },
   };
   const plan = planOperations(input);
+  // A verified place in the queue is a fact even when costs or timing
+  // are insufficient to forecast when the job will run.
+  const unforecastable = new Set(plan.milestones.filter((item) => item.phase === 'queued'
+    && ['quote_pending', 'queue_pending', 'dependency_pending', 'level_pending'].includes(item.status)).map((item) => item.id));
+  for (const item of plan.milestones) if (unforecastable.has(item.id)) item.status = 'queued';
+  for (const action of plan.actions) if (unforecastable.has(action.milestoneId) && action.kind === 'inspect') action.kind = 'verify';
+  const verifiedTransports = transport.visible.map(({ orderKey: _orderKey, deliveryEventAt: _deliveryEventAt, ...item }) => ({
+    ...item, needsReconciliation: !item.deliveredAt && (!item.arrivalAt || Date.parse(item.arrivalAt) <= now),
+  }));
   const budgetEvents = [...datedEvents, ...plan.commitments];
   const normalization = buildingNormalization(cities, entries, fields(config.construction), work, queues, declaredQuotes, {
     ...input, events: budgetEvents, routes: [],
@@ -515,7 +614,7 @@ export function operationalPlan(context: Context, now = Date.now(), turnOpen = f
       available: freeInvestmentResources({ asOf, series, events: [...budgetEvents, ...(intake?.routeCommitments ?? [])] }),
     }) : null;
   return {
-    ...plan, observedBudget, evidenceQuality, normalization,
+    ...plan, observedBudget, evidenceQuality, normalization, verifiedTransports,
     queueVacancyAt: Object.fromEntries([...queues].map(([cityId, queue]) => [cityId, queue.vacancyAt])),
     revision: planning.revision, accountId: account.record_id,
     world: account.data.world ?? null, snapshotId: state.snapshot_id ?? null,
@@ -533,3 +632,4 @@ export function operationalPlan(context: Context, now = Date.now(), turnOpen = f
 }
 
 export type OperationalView = ReturnType<typeof operationalPlan>;
+

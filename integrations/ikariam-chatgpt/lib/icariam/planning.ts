@@ -208,13 +208,16 @@ function growthPlans(cities: CityRecord[], entries: Entry[], construction: Field
       const fieldAt = date(city.data._field_observed_at?.[`buildings.${key}`]);
       if (!(key in observedLevels) || !observationAt || newer(fieldAt, observationAt)) observedLevels[key] = level;
     }
-    const queue = array(data.latest_verified_queue).flatMap((raw): PlanningQueueItem[] => {
+    const rawQueue = array(data.latest_verified_queue);
+    const queue = rawQueue.flatMap((raw, index): PlanningQueueItem[] => {
       const item = fields(raw);
-      const building = text(item.building);
-      const rank = integer(item.rank, 1);
+      const building = text(item.building) ?? text(item.building_key);
+      // EXECUTOR's verified snapshot is ordered from the active job onward.
+      // position identifies the building's site, not its rank in the queue.
+      const rank = integer(item.rank, 1) ?? index + 1;
       const level = integer(item.level, 1);
       const phase = item.phase;
-      if (!building || rank == null || level == null || (phase !== 'active' && phase !== 'queued')) return [];
+      if (!building || level == null || (phase !== 'active' && phase !== 'queued')) return [];
       const key = normalizedBuilding(building);
       if (observedLevels[key] >= level) return [];
       return [{ building, rank, level, phase, cost: stock(item.cost), startsAt: date(item.starts_estimated), endsAt: date(item.ends_estimated) }];
@@ -469,3 +472,4 @@ export function buildPlanning(cities: CityRecord[], entries: Entry[]): PlanningS
     pvpPlans, subplans,
   };
 }
+
