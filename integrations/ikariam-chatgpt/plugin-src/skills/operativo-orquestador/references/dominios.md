@@ -58,6 +58,8 @@ No iniciar todos los módulos por cada petición. Los recolectores no necesitan 
 
 El [canal operativo de DIPLOMAT](../operativo-diplomat/references/canal-operativo.md) comparte con cada área el alcance y la vigencia de los pactos e instrucciones aplicables. ORQUESTRADOR incorpora ese contexto al corte y recopila los resultados.
 
+[Drive de la alianza](../../operativo-diplomat-drive/SKILL.md) es un submódulo recolector de DIPLOMAT. ORQUESTRADOR recibe sus hechos y peticiones para compararlos con los proyectos de cuenta.
+
 ## Capacidades y registros
 
 Los módulos son flujos de gestión con contratos y herramientas declaradas. La extracción usa las fuentes accesibles y la copia de mapa existente. Los turnos interactivos y programados usan EXECUTOR para confirmar las órdenes seleccionadas en la interfaz de Work. Cada módulo gestor aporta parámetros, restricciones y evidencia esperada. Las comunicaciones de DIPLOMAT requieren la autorización expresa aplicable al destinatario y finalidad.

@@ -399,6 +399,42 @@
             "target"
           ],
           "additionalProperties": false
+        },
+        "alliance_request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "order_effect": {
+          "type": "object",
+          "properties": {
+            "origin_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "target_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "parameters": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "integer",
+                  "string",
+                  "boolean"
+                ]
+              }
+            }
+          },
+          "required": [
+            "target_id",
+            "parameters"
+          ],
+          "additionalProperties": false
+        },
+        "approval_requirement": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -693,6 +729,42 @@
         "error": {
           "type": "string",
           "minLength": 1
+        },
+        "cycle_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$"
+        },
+        "milestones": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "queued",
+              "started",
+              "completed",
+              "loading",
+              "sailing",
+              "delivered",
+              "returned"
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "observed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "evidence_ref": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "observed_at",
+              "evidence_ref"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -762,6 +834,128 @@
             "minLength": 1
           },
           "uniqueItems": true
+        },
+        "execution": {
+          "type": "object",
+          "properties": {
+            "scheduled_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "opened_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "closed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "access": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "enum": [
+                    "not_checked",
+                    "verified",
+                    "blocked"
+                  ]
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "evidence_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "detail": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "status"
+              ],
+              "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "status": {
+                        "const": "verified"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "checked_at",
+                      "evidence_ref"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "status": {
+                        "const": "blocked"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "checked_at",
+                      "detail"
+                    ]
+                  }
+                }
+              ]
+            },
+            "order_reviews": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action_id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "state": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "receipt_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "claims": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "required": [
+                  "action_id",
+                  "title",
+                  "state"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "access"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -787,6 +981,7 @@
             "operativo-simulador",
             "operativo-spy",
             "operativo-diplomat",
+            "operativo-diplomat-cultural",
             "operativo-general",
             "operativo-investigator",
             "operativo-shipper",
@@ -873,6 +1068,7 @@
             "operativo-simulador",
             "operativo-spy",
             "operativo-diplomat",
+            "operativo-diplomat-cultural",
             "operativo-general",
             "operativo-investigator",
             "operativo-shipper",
