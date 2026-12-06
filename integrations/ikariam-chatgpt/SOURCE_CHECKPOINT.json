@@ -1,10 +1,11 @@
 {
-  "captured_at": "2026-12-03",
-  "site_source_commit": "5bc0cb7f52ec1a2b1df4c7bd787cbb17133704c9",
-  "plugin_version": "1.19.0",
-  "plugin_release": "pluginrel_6b0ff89dfdd881918d1d6038ff45523b",
+  "captured_at": "2026-12-06",
+  "site_source_commit": "a15eefd73ba0fcea8bfa52374ae2185d7b73a172",
+  "plugin_version": "1.47.0",
+  "plugin_release": "pluginrel_6b14b18c11348191a167efc52eddeca7",
   "base_repository_commit": "9ab1727218547ca2e906bc7f2ca010badcdeeb6e",
-  "public_fixtures": "Fictitious map, empty players and inventory. Account settings, turn journals and private project memory stay outside this repository.",
+  "public_fixtures": "Synthetic map, trade and test records. The account, live ledgers, stored captures and private links are omitted.",
   "learning_policy_version": "1.0.0",
-  "combat_model_version": "1.2.0"
+  "combat_model_version": "1.2.0",
+  "site_service_release": "1.41.0"
 }
