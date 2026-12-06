@@ -1,6 +1,6 @@
 {
-  "service_release": "1.46.1",
-  "skill_release_target": "1.46.1",
+  "service_release": "1.47.0",
+  "skill_release_target": "1.47.0",
   "knowledge_version": "1.0.0",
   "shared_digest": "397908c696c13986086b76633285379ab6aa832a5fddd25115930b8f83f085c5",
   "shared_sha256": {
