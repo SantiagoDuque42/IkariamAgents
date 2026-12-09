@@ -1,0 +1,418 @@
+.combat-formation {
+  --formation-ink: #f8f2e4;
+  --formation-muted: #c3c9c4;
+  --formation-outline: #d8c8a239;
+  --formation-ground: #383323;
+  --formation-texture: url('/combat/land-board.webp');
+  --formation-shade: #3f331c42;
+  --formation-gap: clamp(3px, 0.58vw, 8px);
+  --formation-padding: clamp(12px, 2vw, 22px);
+  container: combat-formation / inline-size;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #4f6261;
+  border-radius: var(--radius, 14px);
+  background-color: var(--formation-ground);
+  color: var(--formation-ink);
+}
+
+.combat-formation--naval {
+  --formation-ground: #163945;
+  --formation-texture: url('/combat/sea-board.webp');
+  --formation-shade: #082a3844;
+}
+
+.combat-formation__header,
+.combat-formation__footer {
+  padding: 14px var(--formation-padding);
+  background: #131f24da;
+}
+
+.combat-formation__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border-bottom: 1px solid var(--formation-outline);
+}
+
+.combat-formation__header h3 {
+  color: var(--formation-ink);
+  font-family: Georgia, Cambria, serif;
+  font-size: clamp(1.35rem, 2vw, 1.7rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.combat-formation__header p,
+.combat-formation__footer p {
+  margin: 2px 0 0;
+  color: var(--formation-muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.combat-formation__terrain {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  border: 1px solid var(--formation-outline);
+  border-radius: 5px;
+  color: #e9d8ad;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.combat-formation__viewport {
+  overflow-x: auto;
+}
+
+.combat-formation__viewport:focus-visible {
+  outline: 2px solid #f1ddb0;
+  outline-offset: -2px;
+}
+
+.combat-formation__surface {
+  background:
+    linear-gradient(var(--formation-shade), var(--formation-shade)),
+    var(--formation-texture) center / cover no-repeat;
+}
+
+.combat-formation__side {
+  display: grid;
+  grid-template-columns: minmax(112px, 15%) minmax(0, 1fr);
+  column-gap: clamp(8px, 1.5vw, 18px);
+  align-items: stretch;
+  padding: 14px var(--formation-padding);
+}
+
+.combat-formation__side--attack {
+  --formation-team: #ffdfb9;
+  --formation-card: #4b3627;
+  --formation-card-edge: #d697675e;
+}
+
+.combat-formation__side--defense {
+  --formation-team: #cbebef;
+  --formation-card: #264755;
+  --formation-card-edge: #72bbbe63;
+}
+
+.combat-formation__camp {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--formation-card-edge);
+  border-inline-start: 3px solid var(--formation-team);
+  border-radius: 7px;
+  background: #15272bd9;
+}
+
+.combat-formation__camp h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 9px;
+  color: var(--formation-team);
+  font-size: 0.91rem;
+  font-weight: 750;
+}
+
+.combat-formation__camp h5 {
+  margin: 0 0 4px;
+  color: var(--formation-muted);
+  font-size: 0.68rem;
+  font-weight: 670;
+}
+
+.combat-formation__camp-groups {
+  display: grid;
+  gap: 8px;
+}
+
+.combat-formation__no-units {
+  color: var(--formation-muted);
+  font-size: 0.75rem;
+}
+
+.combat-formation__troop-list {
+  max-block-size: 156px;
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  color: #e3e8df;
+  font-size: 0.7rem;
+  line-height: 1.28;
+}
+
+.combat-formation__troop-list li {
+  --combat-icon-size: 23px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.combat-formation__troop-list strong {
+  color: var(--formation-team);
+  font-variant-numeric: tabular-nums;
+}
+
+.combat-formation__field {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.combat-formation__band {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 7fr) minmax(0, 3fr);
+  gap: var(--formation-gap);
+  align-items: end;
+  padding: 5px;
+  border: 1px solid #c7cab119;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--formation-ground) 79%, transparent);
+}
+
+.combat-formation__band--middle > :first-child {
+  grid-column: 2;
+}
+
+.combat-formation__band--front {
+  border-color: var(--formation-card-edge);
+}
+
+.combat-formation__line {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.combat-formation__line-label {
+  text-align: center;
+  color: #d9e0d6;
+  font-size: 0.67rem;
+  line-height: 1.16;
+  font-weight: 680;
+}
+
+.combat-formation__band--front .combat-formation__line-label {
+  color: var(--formation-team);
+}
+
+.combat-formation__slots {
+  display: flex;
+  gap: clamp(2px, 0.43vw, 6px);
+  justify-content: center;
+  min-width: 0;
+}
+
+.combat-formation__slot,
+.combat-formation__empty-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: center;
+  flex: 0 1 67px;
+  min-width: 0;
+  min-height: 68px;
+  border-radius: 5px;
+}
+
+.combat-formation__empty-slot {
+  border: 1px dashed #dce3d043;
+  background: #111d211f;
+}
+
+.combat-formation__empty-slot::before {
+  align-self: center;
+  content: '';
+  width: 9px;
+  border-top: 1px solid #e0e9dc4f;
+}
+
+.combat-formation__slot {
+  --slot-accent: var(--formation-team);
+  --combat-icon-size: 42px;
+  row-gap: 2px;
+  padding: 3px 1px;
+  border: 1px solid var(--formation-card-edge);
+  background: linear-gradient(165deg, var(--formation-card), #17262d);
+  color: var(--formation-ink);
+  text-align: center;
+  cursor: pointer;
+}
+
+.combat-formation__slot:hover,
+.combat-formation__slot[aria-pressed='true'] {
+  border-color: var(--slot-accent);
+  box-shadow: inset 0 0 0 1px var(--slot-accent);
+}
+
+.combat-formation__slot:focus-visible {
+  outline: 2px solid #f1ddb0;
+  outline-offset: 2px;
+}
+
+.combat-formation__slot--gone {
+  --slot-accent: #ffc2b7;
+  background: repeating-linear-gradient(145deg, #5b413f 0 2px, #38292d 2px 7px);
+}
+
+.combat-formation__slot--gone .combat-unit-icon {
+  filter: saturate(0.5);
+}
+
+.combat-formation__unit-name {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.64rem;
+  line-height: 1.12;
+}
+
+.combat-formation__counts {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  line-height: 1.12;
+}
+
+.combat-formation__loss {
+  color: #ffbcb4;
+  font-weight: 750;
+  font-size: 0.67rem;
+}
+
+.combat-formation__contact {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 var(--formation-padding);
+  color: #e7d8ad;
+}
+
+.combat-formation__contact::before,
+.combat-formation__contact::after {
+  content: '';
+  flex: 1;
+  border-block-start: 1px dashed #e8ce8b81;
+}
+
+.combat-formation__contact > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  border: 1px solid #d4bd8166;
+  border-radius: 4px;
+  background: #223434;
+  text-align: center;
+  font-size: 0.65rem;
+  font-weight: 690;
+}
+
+.combat-formation__footer {
+  border-top: 1px solid var(--formation-outline);
+}
+
+.combat-formation__footer strong {
+  color: var(--formation-ink);
+}
+
+.combat-formation__loss-key {
+  color: #ffbcb4;
+}
+
+#combat-formation-detail p {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--formation-outline);
+}
+
+@container combat-formation (max-width: 790px) {
+  .combat-formation__unit-name {
+    display: none;
+  }
+}
+
+@container combat-formation (max-width: 630px) {
+  .combat-formation__side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-block: 10px;
+  }
+
+  .combat-formation__side--defense .combat-formation__camp {
+    order: 1;
+  }
+
+  .combat-formation__camp {
+    padding: 6px 8px;
+  }
+
+  .combat-formation__camp h4 {
+    margin-bottom: 3px;
+  }
+
+  .combat-formation__camp-groups,
+  .combat-formation__troop-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+  }
+
+  .combat-formation__camp-groups > div {
+    display: flex;
+    align-items: start;
+    gap: 4px;
+  }
+
+  .combat-formation__camp-groups h5 {
+    flex-shrink: 0;
+    margin: 0;
+  }
+
+  .combat-formation__slot,
+  .combat-formation__empty-slot {
+    min-height: 53px;
+  }
+
+  .combat-formation__slot {
+    --combat-icon-size: 32px;
+  }
+}
+
+@container combat-formation (max-width: 440px) {
+  .combat-formation__surface {
+    min-width: 410px;
+  }
+
+  .combat-formation__counts {
+    display: grid;
+    justify-items: center;
+    gap: 0;
+    font-size: 0.7rem;
+  }
+
+  .combat-formation__loss {
+    font-size: 0.63rem;
+  }
+
+  .combat-formation__line-label {
+    font-size: 0.62rem;
+  }
+}

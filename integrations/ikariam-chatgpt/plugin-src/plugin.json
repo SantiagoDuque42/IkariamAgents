@@ -1,0 +1,43 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "App developer"
+  },
+  "description": "Asistente privado de Ikariam: conocimiento contrastado, registro de cuenta y planificación del imperio.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [],
+        "category": "Other",
+        "defaultPrompt": null,
+        "developerName": "App developer",
+        "displayName": "Ikariam",
+        "longDescription": "Asistente privado de Ikariam: conocimiento contrastado, registro de cuenta y planificación del imperio.",
+        "shortDescription": "Asistente privado de Ikariam: conocimiento contrastado, registro de cuenta y planificación del imperio."
+      }
+    }
+  },
+  "keywords": [
+    "ikariam",
+    "icariam",
+    "estrategia",
+    "recursos",
+    "ciudades",
+    "logística",
+    "operaciones",
+    "modular",
+    "spy",
+    "diplomat",
+    "general",
+    "investigator",
+    "shipper",
+    "worldlord",
+    "mayor",
+    "executor",
+    "aprendizaje",
+    "evidencia",
+    "validación"
+  ],
+  "name": "ikariam-operations-reference",
+  "version": "2.0.0"
+}
