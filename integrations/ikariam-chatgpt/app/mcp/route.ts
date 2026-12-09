@@ -1,6 +1,7 @@
 import {env} from 'cloudflare:workers';
 import release from '../../data/ik-release.json';
 import {runTool,toolDefinitions,ToolError} from '../../lib/icariam/service';
+import {modelResult} from '../../lib/icariam/model-result.mjs';
 export async function POST(request:Request){
  let body:any;
  if(Number(request.headers.get('content-length')??0)>100000)return new Response('Solicitud demasiado grande',{status:413});
@@ -15,7 +16,7 @@ export async function POST(request:Request){
  case 'ping':return reply({});
  case 'tools/list':return reply({tools:toolDefinitions});
  case 'tools/call':{
- try{const result=await runTool(body.params?.name,body.params?.arguments??{},request.headers.get('oai-authenticated-user-id'),env.DB);return reply({content:[{type:'text',text:JSON.stringify(result)}],structuredContent:result,isError:false});}
+ try{const name=body.params?.name;const result=modelResult(name,await runTool(name,body.params?.arguments??{},request.headers.get('oai-authenticated-user-id'),env.DB));return reply({content:[{type:'text',text:JSON.stringify(result)}],isError:false});}
  catch(error:any){const known=error instanceof ToolError;console.error('Ikariam tool error',known?error.code:'internal_error');return reply({content:[{type:'text',text:JSON.stringify({code:known?error.code:'operation_failed',message:known?error.message:'No se ha podido completar la operación. Comprueba los datos y vuelve a intentarlo.'})}],isError:true});}
  }
  default:return Response.json({jsonrpc:'2.0',id,error:{code:-32601,message:'Método no soportado'}});
