@@ -1,0 +1,363 @@
+.planning-home {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.planning-hero.hero-dash {
+  padding-block: 23px;
+}
+
+.planning-hero h1 {
+  margin-bottom: 0;
+}
+
+.planning-hero-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border: 1px solid #a4d1d342;
+  border-radius: 12px;
+  background: #1026387d;
+  color: var(--gold);
+}
+
+.planning-hero-status div {
+  display: grid;
+}
+
+.planning-hero-status small {
+  color: #d3e6e9;
+  font-size: .86rem;
+}
+
+.planning-hero-status strong {
+  color: #fff;
+  font-size: 1.15rem;
+  letter-spacing: -.018em;
+}
+
+.planning-nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  padding: 6px;
+  background: #e6edef;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.planning-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 45px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: .93rem;
+  font-weight: 720;
+  line-height: 1.25;
+}
+
+.planning-nav button svg {
+  flex: 0 0 auto;
+  color: var(--teal);
+}
+
+.planning-nav button:hover {
+  background: #f0f7f7;
+}
+
+.planning-nav button[aria-pressed="true"] {
+  background: #fff;
+  border-color: #b6d2d3;
+  color: var(--teal-strong);
+  box-shadow: 0 2px 6px #0e394512;
+}
+
+.planning-feedback {
+  border: 1px solid #b1d5cd;
+  border-radius: 9px;
+  padding: 9px 13px;
+  background: #edf8f4;
+  color: #1d5b52;
+}
+
+.planning-feedback.is-error {
+  border-color: #ead4b5;
+  background: #fff6e9;
+  color: #854705;
+}
+
+.planning-cities h2,
+.planning-project h2 {
+  font-size: clamp(1.25rem, 2.4vw, 1.67rem);
+  font-weight: 780;
+  letter-spacing: -.025em;
+  line-height: 1.18;
+}
+
+.planning-growth-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.planning-project-header {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+}
+
+.planning-project-header h2 {
+  margin-top: 3px;
+}
+
+.planning-milestones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr));
+  gap: 9px;
+  margin-top: 14px;
+}
+
+.planning-milestone {
+  display: grid;
+  gap: 3px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f7fafb;
+}
+
+.planning-milestone span,
+.planning-next small {
+  color: var(--muted);
+  font-size: .88rem;
+}
+
+.planning-milestone progress {
+  width: 100%;
+  height: 6px;
+  margin-block: 4px 3px;
+  border: 0;
+  border-radius: 20px;
+  accent-color: #408b84;
+}
+
+.planning-milestone progress::-webkit-progress-bar {
+  border-radius: 20px;
+  background: #dbe9e9;
+}
+
+.planning-milestone progress::-webkit-progress-value {
+  border-radius: 20px;
+  background: #408b84;
+}
+
+.planning-subplan-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 18px 9px;
+}
+
+.planning-subplan-head h3 {
+  margin-bottom: 2px;
+}
+
+.planning-steps {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+.planning-steps li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 11px;
+  min-height: 49px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+
+.planning-step-copy {
+  display: grid;
+  line-height: 1.35;
+  margin-right: auto;
+}
+
+.planning-step-copy span,
+.planning-step-details,
+.planning-shipments small {
+  color: var(--muted);
+  font-size: .88rem;
+}
+
+.planning-step-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.planning-step-state {
+  border-radius: 6px;
+  padding: 2px 7px;
+  background: #ecf1f3;
+  color: #415a69;
+  font-size: .85rem;
+  font-weight: 670;
+  white-space: nowrap;
+}
+
+.planning-step-state.is-active {
+  background: #e1f1ec;
+  color: #125e52;
+}
+
+.planning-detail-toggle {
+  margin-top: 5px;
+}
+
+.planning-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  margin-top: 12px;
+  border: 1px solid #e8dfcd;
+  border-radius: 9px;
+  background: #fbf7ee;
+}
+
+.planning-next > span {
+  display: grid;
+}
+
+.planning-manual-steps {
+  margin-top: 10px;
+}
+
+.planning-subplan-form {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid #c9dedf;
+  background: #f4f9f9;
+}
+
+.planning-subplan-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.planning-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.planning-funding {
+  background: linear-gradient(155deg, #f3f9f9, #fff 61%);
+}
+
+.planning-funding h3 {
+  margin-top: 10px;
+}
+
+.planning-funding > p {
+  color: var(--muted);
+  font-size: .94rem;
+}
+
+.planning-funding-rules {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.planning-funding-rules div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 9px;
+  padding-block: 5px;
+  border-top: 1px solid var(--line);
+  font-size: .88rem;
+}
+
+.planning-funding-rules dt {
+  color: var(--muted);
+}
+
+.planning-funding-rules dd {
+  font-weight: 700;
+}
+
+.planning-shipments {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.planning-shipments article {
+  display: grid;
+  gap: 1px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f7fafb;
+}
+
+.planning-cargo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 700px) {
+  .planning-home {
+    gap: 11px;
+  }
+
+  .planning-hero.hero-dash {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding-block: 13px;
+  }
+
+  .planning-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .planning-nav button {
+    justify-content: start;
+    font-size: .88rem;
+  }
+
+  .planning-growth-columns {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+}
+
+@media (max-width: 365px) {
+  .planning-subplan-fields {
+    grid-template-columns: 1fr;
+  }
+}
