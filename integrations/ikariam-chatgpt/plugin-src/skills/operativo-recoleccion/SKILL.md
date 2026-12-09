@@ -7,7 +7,7 @@ description: "Recoge observaciones operativas de Ikariam desde fichas, capturas,
 
 Coordinar la extracción de ciudades propias con MAYOR y la de mapa y jugadores con WORLDLORD. Los gestores de área pueden aportar informes de su ámbito; este servicio conserva el contrato común de entrada.
 
-Consultar el contrato `observation_batch` y los adaptadores en [registro común](../operativo-orquestador/references/modulos.json). Obtener la cuenta con `list_accounts` y `get_account` antes de solicitar datos ya registrados.
+Consultar el contrato `observation_batch` y los adaptadores en [registro común](../operativo-orquestador/references/modulos.json). Obtener la cuenta con `list_accounts` y `get_account` con `view: summary` antes de solicitar datos ya registrados.
 
 Para un dato actual del juego, usar la vista y el lector de [datos del DOM](references/fuentes-dom.md). Usar el corte ya verificado del mismo ámbito cuando siga vigente y pasar al modelo los cambios, la cobertura y las referencias.
 

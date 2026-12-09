@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {applyMigrations} from './migrations.mjs';
 import {readDashboardLedger, runTool, savePlanning} from '../outputs/service-test.mjs';
 import {prepareDriveResourceReports} from '../plugin-src/skills/operativo-diplomat-drive/scripts/recursos-por-jugador.mjs';
-function database(){const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('../drizzle/0000_daily_ink.sql',import.meta.url),'utf8'));
+function database(){const sql=new DatabaseSync(':memory:');applyMigrations(sql);
  class Prepared{
   constructor(query,values=[]){this.query=query;this.values=values;}
   bind(...values){return new Prepared(this.query,values);}
@@ -192,7 +192,20 @@ test('Registros aislados por usuario, revisiones e historial atómicos',async()=
  const concurrent=await Promise.allSettled([call('save_city',patch),call('save_city',patch)]);
  assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);assert.equal(concurrent.find(x=>x.status==='rejected').reason.code,'revision_conflict');
  const city=(await call('get_account',{account_id:'test'})).records.find(x=>x.kind==='city');assert.equal(city.data.stocks.wine,100);assert.equal(city.revision,2);
+ await call('save_entry',{account_id:'test',kind:'note',entry_id:'old-note',expected_revision:0,data:{title:'Diario',status:'done'}});
+ const summary=await call('get_account',{account_id:'test',view:'summary'});
+ const summaryCity=summary.records.find(x=>x.kind==='city');
+ assert.equal(summary.view,'summary');assert.equal(summary.next_cursor,null);assert.equal(summary.coverage.historyIncluded,false);
+ assert.equal(summaryCity.data.stocks.wood,90);assert.equal(summaryCity.data.observed_at,date);assert.equal('_field_observed_at' in summaryCity.data,false);
+ assert.equal(summary.records.some(x=>x.record_id==='old-note'),false);
+ assert.equal((await call('get_account',{account_id:'test'})).records.some(x=>x.record_id==='old-note'),true);
+ await assert.rejects(call('get_account',{account_id:'test',view:'summary',cursor:{updated_at:date,kind:'note',record_id:'x'}}),reject('invalid_input'));
  const hist=(await call('get_history',{account_id:'test',kind:'city',record_id:'capital'})).history;assert.equal(hist.length,2);assert.equal(hist[0].data.stocks.wood,90);
+ let note=await call('save_entry',{account_id:'test',kind:'note',entry_id:'retention',expected_revision:0,data:{title:'Retención',content:'0'}});
+ for(let i=1;i<52;i++)note=await call('save_entry',{account_id:'test',kind:'note',entry_id:'retention',expected_revision:note.revision,data:{content:String(i)}});
+ const kept=(await call('get_history',{account_id:'test',kind:'note',record_id:'retention',limit:50})).history;
+ assert.equal(note.revision,52);assert.equal(kept.length,50);assert.equal(kept[0].revision,52);assert.equal(kept.at(-1).revision,3);
+ assert.equal(db.prepare("SELECT COUNT(*) AS n FROM icariam_history WHERE record_id='retention'").first().n,50);
  assert.deepEqual((await call('list_accounts',{},'owner-b')).accounts,[]);
  await assert.rejects(call('get_account',{account_id:'test'},'owner-b'),reject('not_found'));
  assert.ok((await call('audit_account',{account_id:'test'})).issues.some(x=>x.type==='depletion'));

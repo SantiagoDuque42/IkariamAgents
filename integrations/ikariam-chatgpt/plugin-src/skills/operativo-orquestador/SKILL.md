@@ -29,7 +29,7 @@ Ante un error relevante, investigar primero con el ciclo de aprendizaje. Si la c
 
 ## Preparar el ciclo
 
-1. Leer [registro de módulos](references/modulos.json) y [arquitectura](references/arquitectura.md). Resolver cuenta y mundo con `list_accounts` y `get_account`. Conservar el aislamiento entre cuentas y jugadores.
+1. Leer [registro de módulos](references/modulos.json) y [arquitectura](references/arquitectura.md). Resolver cuenta y mundo con `list_accounts` y `get_account` con `view: summary`. Conservar el aislamiento entre cuentas y jugadores.
 2. Leer `ops-config-v1` y `ops-state-v1`. Aplicar `account_preferences.turn_execution` cuando la cuenta la tenga configurada y comprobar su ámbito. Los turnos interactivos y programados usan `authorized_adapter` por defecto. La autorización persistida debe corresponder a esa cuenta, mundo y orden. Una consulta, simulación o petición de plan conserva su alcance de lectura o cálculo. Mantener el modo manual solo cuando se solicite expresamente.
 3. Fijar objetivo, horizonte y próxima revisión. Si `account_preferences.turn_objective.mode` es `active_projects`, recuperar los proyectos activos del usuario, su próximo hito y sus dependencias. Elegir el avance más útil para ese conjunto y pasar las referencias y plazos a DELIBERACIÓN y ARBITRAJE. Usar crecimiento como objetivo inicial si falta un proyecto u objetivo, con horizonte de 12 horas y revisión orientativa de 6 horas. Adaptar los valores a lo ya autorizado.
 4. Crear o recuperar un `cycle_id` estable y registrar las revisiones de entrada. Mantener una sola escritura coordinada de compromisos por cuenta. En el turno operativo, abrir la sección de ese ID en el [diario](references/persistencia.md#diario-visible-del-turno) y guardar `execution.scheduled_at` cuando se conozca, `execution.opened_at` y el resultado del acceso en el [informe del turno](../operativo-ejecucion/references/entrega-y-confirmacion.md#registro-del-turno).
@@ -141,7 +141,7 @@ Consultar también `scripts/module_upgraders.py` para firmas de progreso, límit
 
 ## Extender
 
-Añadir el descriptor de un área a domain_modules o el de un servicio interno a modules, con ID estable, versión, etapa, dependencias, entradas, salidas, efectos, herramientas existentes y sus propios UPGRADERS. Implementar el nuevo módulo en su propia carpeta y referenciarlo desde el registro. Mantener el contrato 1.x compatible; para una ruptura crear contrato 2.x y un adaptador explícito. Probar aislamiento, datos ausentes, fallo parcial, conflicto de revisión y reintento antes de habilitar un conector.
+Añadir el descriptor de un área a domain_modules o el de un servicio interno a modules, con ID estable, versión, etapa, dependencias, entradas, salidas, efectos, herramientas existentes y, solo si difieren de `defaults.upgraders`, sus UPGRADERS. Implementar el nuevo módulo en su propia carpeta y referenciarlo desde el registro. Mantener el contrato 1.x compatible; para una ruptura crear contrato 2.x y un adaptador explícito. Probar aislamiento, datos ausentes, fallo parcial, conflicto de revisión y reintento antes de habilitar un conector.
 
 Una fuente inaccesible queda `unavailable`. Una implementación futura queda `planned`. El adaptador de Work es condicional a la sesión. Registrar si fue verificado, falló o estaba ausente y mantener el motivo en el turno.
 

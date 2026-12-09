@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, primaryKey } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, primaryKey, index } from "drizzle-orm/sqlite-core";
 export const records = sqliteTable("icariam_records", {
   ownerId: text("owner_id").notNull(),
   accountId: text("account_id").notNull(),
@@ -17,4 +17,4 @@ export const history = sqliteTable("icariam_history", {
   revision: integer("revision").notNull(),
   data: text("data").notNull(),
   savedAt: text("saved_at").notNull(),
-});
+}, t => [index("icariam_history_record_idx").on(t.ownerId, t.accountId, t.kind, t.recordId, t.revision)]);

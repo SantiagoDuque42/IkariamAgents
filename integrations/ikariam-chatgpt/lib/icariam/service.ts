@@ -40,8 +40,15 @@ const hot = "((kind='account' AND record_id=account_id) OR kind='city'"
  + " OR (kind='report' AND (record_id GLOB 'isla-*' OR record_id GLOB 'general-barbaros-isla-*'"
  + " OR ((record_id GLOB 'transporte-*' OR record_id GLOB 'ops-receipt-*' OR record_id GLOB 'ops-cycle-*')"
  + " AND updated_at >= ?))))";
+/** Revisions kept per record in icariam_history; matches the get_history maximum. */
+export const HISTORY_KEEP = 50;
 const hotSince = () => new Date(Date.now() - 7 * 86400000).toISOString();
 const keyOf = (row: Row) => row.kind + ':' + row.record_id;
+/** Operational read without per-field observation dates; the record keeps its own observed_at. */
+const summaryRecord = (record: ReturnType<typeof pack>) => {
+ const { _field_observed_at, ...data } = record.data ?? {};
+ return { ...record, data };
+};
 
 async function readOperationalRows(accountId: string, owner: string, db: D1Database, since: string) {
  const result: Row[] = [];
@@ -223,6 +230,11 @@ async function executeTool(name:string,raw:unknown,userId:string|null,db?:D1Data
    if (!row) throw new ToolError('not_found','El registro no existe en la cuenta actual.');
    return { records: [pack(row)], next_cursor: null, connection:'Datos aportados, no estado en vivo del juego.' };
   }
+  if (a.view === 'summary') {
+   const { records, coverage } = await readDashboardLedger(a.account_id, owner, db, { account: account!, history: false });
+   return { records: records.map(summaryRecord), coverage, next_cursor: null, view: 'summary',
+    connection:'Datos aportados, no estado en vivo del juego.' };
+  }
   return { ...await readDashboardLedger(a.account_id, owner, db, { account: account!, cursor: a.cursor, limit: a.limit }),
    connection:'Datos aportados, no estado en vivo del juego.' };
  }
@@ -278,7 +290,9 @@ async function executeTool(name:string,raw:unknown,userId:string|null,db?:D1Data
  else mutation=db.prepare('INSERT INTO icariam_records (owner_id,account_id,kind,record_id,data,revision,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING').bind(owner,a.account_id,kind,key,json,revision,now);
  // History insertion is conditional on this exact update, so concurrent stale writers create no false revision.
  const hist=db.prepare('INSERT INTO icariam_history (id,owner_id,account_id,kind,record_id,revision,data,saved_at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM icariam_records WHERE owner_id=? AND account_id=? AND kind=? AND record_id=? AND revision=? AND updated_at=?) AND changes()=1').bind(historyId,owner,a.account_id,kind,key,revision,json,now,owner,a.account_id,kind,key,revision,now);
- const result=await db.batch([mutation,hist]);
+ // Keep the revisions get_history can return; the guard deletes only after this writer's own update.
+ const prune=db.prepare('DELETE FROM icariam_history WHERE owner_id=? AND account_id=? AND kind=? AND record_id=? AND revision<=? AND EXISTS (SELECT 1 FROM icariam_records WHERE owner_id=? AND account_id=? AND kind=? AND record_id=? AND revision=? AND updated_at=?)').bind(owner,a.account_id,kind,key,revision-HISTORY_KEEP,owner,a.account_id,kind,key,revision,now);
+ const result=await db.batch(revision>HISTORY_KEEP?[mutation,hist,prune]:[mutation,hist]);
  if(result[0].meta.changes!==1)throw new ToolError('revision_conflict','Otro cambio ha actualizado este registro. Vuelve a leer antes de guardar.');
  return {saved:true,account_id:a.account_id,kind,record_id:key,data,revision,updated_at:now,game_action_executed:false};
 }

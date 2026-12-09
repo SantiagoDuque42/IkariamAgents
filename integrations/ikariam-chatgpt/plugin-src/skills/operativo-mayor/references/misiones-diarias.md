@@ -2,7 +2,7 @@
 
 ## Leer el panel
 
-1. Resolver la cuenta y el mundo con `list_accounts` y `get_account`. Identificar los IDs de las ciudades propias y abrir una de ellas en la sesión de Ikariam de ChatGPT Work.
+1. Resolver la cuenta y el mundo con `list_accounts` y `get_account` con `view: summary`. Identificar los IDs de las ciudades propias y abrir una de ellas en la sesión de Ikariam de ChatGPT Work.
 2. Buscar el icono físico de la pequeña asamblea de personajes en el cuadrante inferior derecho. En la vista de ciudad comprobada, corresponde a `#worldmap #cityDailyTasks` y abre **Tareas diarias**.
 3. Ejecutar [el lector](../scripts/misiones-diarias.mjs). Aprovecha el panel si ya está abierto. Si muestra **Recompensas**, selecciona **Tareas**. Comprueba que el clic recae sobre el icono. Si la lista de amigos lo tapa, usa una parte despejada. Si queda fuera de pantalla, puede desplazar el mapa desde una zona libre y vuelve a comprobar la posición.
 4. Contrastar el contador con las filas visibles antes de aceptar el corte. La lectura usa la hora del juego, el tiempo restante y los estados mostrados. Los contadores que la interfaz representa sin cifras quedan ausentes. El estado `cobrada` requiere texto o marca visible de cobro.

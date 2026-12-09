@@ -40,7 +40,7 @@ Un recibo issued acredita inicio y permite in_progress. confirmed exige evidenci
 
 ## Lectura y escritura
 
-1. Resolver cuenta con list_accounts y get_account.
+1. Resolver cuenta con list_accounts y get_account con `view: summary`; pedir el diario solo si hace falta.
 2. Leer la revisión del registro exacto; cero solo si no existe.
 3. Crear o modificar con save_entry.expected_revision.
 4. Si hay revision_conflict, releer y conciliar antes de repetir. No cambiar únicamente expected_revision en un objeto obsoleto.

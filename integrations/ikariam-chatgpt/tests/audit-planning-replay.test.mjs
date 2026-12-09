@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { applyMigrations } from './migrations.mjs';
 import { runTool } from '../outputs/service-test.mjs';
 import { MATERIALS, freeInvestmentResources, planOperations, planPremiumIntake } from '../plugin-src/skills/operativo-planificacion/scripts/plan-operativo.mjs';
 
@@ -103,7 +103,7 @@ test('Auditoría: un regreso real habilita Novaria antes de Marmoria sin pisar r
 
 function store() {
   const sql = new DatabaseSync(':memory:');
-  sql.exec(readFileSync(new URL('../drizzle/0000_daily_ink.sql', import.meta.url), 'utf8'));
+  applyMigrations(sql);
   const prepare = (query, values = []) => ({
     bind: (...args) => prepare(query, args),
     first: () => sql.prepare(query).get(...values) ?? null,

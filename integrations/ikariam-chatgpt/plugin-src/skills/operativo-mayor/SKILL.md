@@ -7,7 +7,7 @@ description: "MAYOR: Leer ciudades propias, edificios, noticias, misiones diaria
 
 Actuar como módulo independiente del área indicada, coordinado por ORQUESTRADOR. Leer [arquitectura por módulos](../operativo-orquestador/references/dominios.md) y usar los contratos comunes. Identificar el módulo como `operativo-mayor` en sobres, propuestas, errores y registros propios.
 
-Extraer el estado de las ciudades propias y sus edificios con sus niveles. Usar [account-ledger](../account-ledger/SKILL.md) para identidades, copias y fechas; obtener la cuenta con `list_accounts` y `get_account`.
+Extraer el estado de las ciudades propias y sus edificios con sus niveles. Usar [account-ledger](../account-ledger/SKILL.md) para identidades, copias y fechas; obtener la cuenta con `list_accounts` y `get_account` con `view: summary`.
 
 Cuando IkaEasy esté visible en una captura o pantalla compartida en ChatGPT, usar sus rótulos para leer nivel por edificio, coste de la siguiente mejora y balance de recursos. Registrar el origen de cada campo y aplicar la [guía de IkaEasy](../operativo-recoleccion/references/ikaeasy.md) antes de usar las cifras para proponer cambios.
 
