@@ -11,7 +11,38 @@
     "execution_mode": "authorized_adapter",
     "objective": "rapid_growth",
     "game_connection": false,
-    "scheduled": false
+    "scheduled": false,
+    "upgraders": {
+      "debugger": {
+        "enabled": true,
+        "scope": [
+          "account_id",
+          "world",
+          "module_id"
+        ],
+        "max_steps_without_progress": 20,
+        "same_failure_limit": 2,
+        "same_operation_limit": 3,
+        "history_window": 6,
+        "unknown_outcome": "reconcile_before_retry"
+      },
+      "learner": {
+        "enabled": true,
+        "scope": [
+          "account_id",
+          "world",
+          "module_id"
+        ],
+        "ask_user_on_relevant_error": false,
+        "deduplicate_questions": true,
+        "require_user_answer": false,
+        "verify_game_mechanics": true,
+        "research_before_question": true,
+        "require_answer_for_preferences": true,
+        "claim_contract": "learning_claim_v1"
+      },
+      "note": "Cada módulo usa esta configuración salvo lo que declare en su propio campo upgraders. state_entry_id es siempre ops-<debugger|learner>-<id del módulo>-v1 y profile_id el ID del módulo."
+    }
   },
   "modules": [
     {
@@ -45,40 +76,7 @@
         "save_entry"
       ],
       "display_name": "ORQUESTRADOR",
-      "role": "controller",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-orquestador-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-orquestador-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-orquestador",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "role": "controller"
     },
     {
       "id": "operativo-recoleccion",
@@ -107,40 +105,7 @@
         "read_knowledge"
       ],
       "display_name": "collect",
-      "role": "shared_service",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-recoleccion-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-recoleccion-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-recoleccion",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "role": "shared_service"
     },
     {
       "id": "operativo-estado",
@@ -173,40 +138,7 @@
         "save_entry"
       ],
       "display_name": "normalize",
-      "role": "shared_service",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-estado-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-estado-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-estado",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "role": "shared_service"
     },
     {
       "id": "operativo-simulador",
@@ -252,40 +184,7 @@
         "save_entry"
       ],
       "display_name": "SIMULADOR",
-      "role": "shared_service",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-simulador-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-simulador-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-simulador",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "role": "shared_service"
     },
     {
       "id": "operativo-planificacion",
@@ -323,40 +222,7 @@
         "get_operational_plan",
         "save_entry"
       ],
-      "role": "shared_service",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-planificacion-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-planificacion-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-planificacion",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "role": "shared_service"
     },
     {
       "id": "operativo-deliberacion",
@@ -392,40 +258,7 @@
         "simulate_battle"
       ],
       "display_name": "deliberate",
-      "role": "shared_service",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-deliberacion-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-deliberacion-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-deliberacion",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "role": "shared_service"
     },
     {
       "id": "operativo-arbitraje",
@@ -456,40 +289,7 @@
         "save_entry"
       ],
       "display_name": "arbitrate",
-      "role": "shared_service",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-arbitraje-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-arbitraje-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-arbitraje",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "role": "shared_service"
     },
     {
       "id": "operativo-ejecucion",
@@ -531,39 +331,6 @@
       ],
       "display_name": "EXECUTOR",
       "role": "shared_service",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-ejecucion-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-ejecucion-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-ejecucion",
-          "claim_contract": "learning_claim_v1"
-        }
-      },
       "handoff": {
         "from": "operativo-orquestador",
         "decision_producer": "operativo-arbitraje",
@@ -612,40 +379,7 @@
         "save_entry"
       ],
       "display_name": "reconcile",
-      "role": "shared_service",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-seguimiento-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-seguimiento-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-seguimiento",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "role": "shared_service"
     }
   ],
   "adapters": [
@@ -878,40 +612,7 @@
         "operativo-worldlord",
         "operativo-diplomat"
       ],
-      "state_entry_id": "ops-module-spy-v1",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-spy-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-spy-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-spy",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "state_entry_id": "ops-module-spy-v1"
     },
     {
       "id": "operativo-diplomat",
@@ -959,40 +660,7 @@
         "operativo-mayor",
         "operativo-worldlord"
       ],
-      "state_entry_id": "ops-module-diplomat-v1",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-diplomat-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-diplomat-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-diplomat",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "state_entry_id": "ops-module-diplomat-v1"
     },
     {
       "id": "operativo-diplomat-cultural",
@@ -1040,39 +708,6 @@
         "operativo-worldlord"
       ],
       "state_entry_id": "ops-module-diplomat-cultural-v1",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-diplomat-cultural-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-diplomat-cultural-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-diplomat-cultural",
-          "claim_contract": "learning_claim_v1"
-        }
-      },
       "parent_id": "operativo-diplomat"
     },
     {
@@ -1120,39 +755,6 @@
         "operativo-worldlord"
       ],
       "state_entry_id": "ops-module-diplomat-drive-v1",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-diplomat-drive-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-diplomat-drive-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-diplomat-drive",
-          "claim_contract": "learning_claim_v1"
-        }
-      },
       "mode_default": "information_only",
       "information_records": [
         "ops-alliance-drive-catalog-v1",
@@ -1208,40 +810,7 @@
         "operativo-worldlord",
         "operativo-diplomat"
       ],
-      "state_entry_id": "ops-module-general-v1",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-general-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-general-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-general",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "state_entry_id": "ops-module-general-v1"
     },
     {
       "id": "operativo-investigator",
@@ -1289,40 +858,7 @@
         "operativo-worldlord",
         "operativo-diplomat"
       ],
-      "state_entry_id": "ops-module-investigator-v1",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-investigator-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-investigator-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-investigator",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "state_entry_id": "ops-module-investigator-v1"
     },
     {
       "id": "operativo-shipper",
@@ -1371,40 +907,7 @@
         "operativo-diplomat",
         "operativo-simulador"
       ],
-      "state_entry_id": "ops-module-shipper-v1",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-shipper-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-shipper-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-shipper",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "state_entry_id": "ops-module-shipper-v1"
     },
     {
       "id": "operativo-worldlord",
@@ -1444,40 +947,7 @@
       "context_from": [
         "operativo-diplomat"
       ],
-      "state_entry_id": "ops-module-worldlord-v1",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-worldlord-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-worldlord-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-worldlord",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "state_entry_id": "ops-module-worldlord-v1"
     },
     {
       "id": "operativo-mayor",
@@ -1521,40 +991,7 @@
       "context_from": [
         "operativo-diplomat"
       ],
-      "state_entry_id": "ops-module-mayor-v1",
-      "upgraders": {
-        "debugger": {
-          "enabled": true,
-          "state_entry_id": "ops-debugger-operativo-mayor-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "max_steps_without_progress": 20,
-          "same_failure_limit": 2,
-          "same_operation_limit": 3,
-          "history_window": 6,
-          "unknown_outcome": "reconcile_before_retry"
-        },
-        "learner": {
-          "enabled": true,
-          "state_entry_id": "ops-learner-operativo-mayor-v1",
-          "scope": [
-            "account_id",
-            "world",
-            "module_id"
-          ],
-          "ask_user_on_relevant_error": false,
-          "deduplicate_questions": true,
-          "require_user_answer": false,
-          "verify_game_mechanics": true,
-          "research_before_question": true,
-          "require_answer_for_preferences": true,
-          "profile_id": "operativo-mayor",
-          "claim_contract": "learning_claim_v1"
-        }
-      }
+      "state_entry_id": "ops-module-mayor-v1"
     }
   ],
   "domain_routing": {

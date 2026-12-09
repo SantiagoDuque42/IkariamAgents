@@ -7,7 +7,7 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1] / "plugin-src/skills/operativo-orquestador/scripts"
 sys.path.insert(0, str(SCRIPTS))
 import module_upgraders as u
-from operational_kernel import check_plan, read_json, validate_document, validate_registry
+from operational_kernel import check_plan, effective_upgraders, read_json, validate_document, validate_registry
 
 NOW = "2026-11-24T18:00:00+01:00"
 SCOPE = ("demo-account", "demo-world", "operativo-spy")
@@ -35,9 +35,11 @@ class ModuleUpgraderTests(unittest.TestCase):
         self.assertEqual(registry["controller"]["name"], "ORQUESTRADOR")
         self.assertEqual(len(validate_registry(registry)), 18)
         all_modules = registry["modules"] + registry["domain_modules"]
-        state_ids = [m["upgraders"]["debugger"]["state_entry_id"] for m in all_modules]
+        state_ids = [effective_upgraders(registry, m)["debugger"]["state_entry_id"] for m in all_modules]
         self.assertEqual(len(state_ids), len(set(state_ids)))
-        registry["domain_modules"][0]["upgraders"]["debugger"]["state_entry_id"] = state_ids[0]
+        self.assertEqual(effective_upgraders(registry, all_modules[0])["learner"]["profile_id"], all_modules[0]["id"])
+        self.assertEqual(effective_upgraders(registry, all_modules[0])["debugger"]["max_steps_without_progress"], 20)
+        registry["domain_modules"][0]["upgraders"] = {"debugger": {"state_entry_id": state_ids[0]}}
         with self.assertRaisesRegex(ValueError, "shared_upgrader_state"):
             validate_registry(registry)
 

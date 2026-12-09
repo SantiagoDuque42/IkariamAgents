@@ -66,6 +66,20 @@ def validate_document(document):
     return document
 
 
+def effective_upgraders(registry, module):
+    """Registry defaults merged with the module's own overrides and its derived IDs."""
+    defaults = registry.get("defaults", {}).get("upgraders", {})
+    overrides = module.get("upgraders", {})
+    result = {}
+    for name in ("debugger", "learner"):
+        config = {**defaults.get(name, {}), **overrides.get(name, {})}
+        config.setdefault("state_entry_id", "ops-" + name + "-" + module["id"] + "-v1")
+        if name == "learner":
+            config.setdefault("profile_id", module["id"])
+        result[name] = config
+    return result
+
+
 def validate_registry(registry):
     modules = registry["modules"] + registry.get("domain_modules", [])
     by_id = {module["id"]: module for module in modules}
@@ -94,7 +108,7 @@ def validate_registry(registry):
             raise ValueError("missing_module_source: " + module_id)
         if not module["inputs"] or not module["outputs"]:
             raise ValueError("empty_module_contract: " + module_id)
-        upgraders = module.get("upgraders", {})
+        upgraders = effective_upgraders(registry, module)
         for name in ("debugger", "learner"):
             config = upgraders.get(name)
             if not config or not config.get("enabled"):

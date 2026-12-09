@@ -4,7 +4,7 @@
 
 Incorporar Debugger y Learner en ORQUESTRADOR, SPY, DIPLOMAT, GENERAL, INVESTIGATOR, SHIPPER, WORLDLORD y MAYOR. Aplicarlos también en los servicios internos. Compartir implementación y contratos; aislar cada estado por account_id, world y module_id.
 
-Leer la configuración del módulo en modulos.json. Guardar los sobres debugger_state y los casos learning_case en notas propias mediante save_entry. Releer revisión y fundir únicamente el caso o estado afectado; no sobrescribir otras respuestas ni reservas. La arquitectura por sí sola no crea incidentes ni preguntas ficticias.
+Leer `defaults.upgraders` en modulos.json y, si existe, el campo `upgraders` del módulo, que solo declara diferencias. Guardar los sobres debugger_state y los casos learning_case en notas propias mediante save_entry. Releer revisión y fundir únicamente el caso o estado afectado; no sobrescribir otras respuestas ni reservas. La arquitectura por sí sola no crea incidentes ni preguntas ficticias.
 
 Usar scripts/module_upgraders.py para las operaciones locales deterministas cuando haya ejecutor. Sus funciones no envían mensajes, no preguntan por una interfaz ni modifican el juego; el agente muestra la pregunta real y persiste el resultado.
 

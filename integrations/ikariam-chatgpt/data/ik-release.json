@@ -1,12 +1,12 @@
 {
-  "service_release": "1.48.0",
-  "skill_release_target": "1.48.0",
+  "service_release": "1.49.0",
+  "skill_release_target": "1.49.0",
   "knowledge_version": "1.0.0",
-  "shared_digest": "9ce5c35360bd4134d54c9a1ed4156ca17a829c505aeaa4e32778c6062cd6bf68",
+  "shared_digest": "256d73fa8db36655e34c1225d92a9d3f9ccc722c71f925d5823cbf947df87567",
   "shared_sha256": {
     "skills/account-ledger/SKILL.md": "6037b024aa97988edd31e3448e41148fcde8546b546fd0b895ce884766393a6f",
     "skills/operativo-orquestador/references/cierre-turno.md": "86f40879cc303d287cd0b645974c21cc66f561a3fa119b681056d9d6f570b720",
-    "skills/operativo-orquestador/references/persistencia.md": "244af90b635f790e6f37bfdd820da1420bc9b624120b1dad43d610e36201643c",
+    "skills/operativo-orquestador/references/persistencia.md": "b7484ee554d88eb477275ab0f0dc9682dd7070aee52ca55080388db2f30a53f7",
     "skills/operativo-orquestador/scripts/check-turn-continuity.d.mts": "54d69338027b4cd30abb9a7c4ef54667d77d919b5b94047ea7b0c7996102eb7c",
     "skills/operativo-orquestador/scripts/check-turn-continuity.mjs": "e6d99fbc8548fa1fb47d7155d90c338cac9df8ad65d07105a8af4191f7765967",
     "skills/operativo-planificacion/references/corte-operativo.md": "1997be241c9a26636d2484d4cbea845d70c9bbbcd35cd96d5b53652e7f65297c",
