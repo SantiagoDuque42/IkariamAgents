@@ -1,0 +1,32 @@
+{
+  "service_release": "2.0.0",
+  "skill_release_target": "2.0.0",
+  "knowledge_version": "1.0.0",
+  "shared_digest": "795b7608b9f4da0184e0b35a7caa564fbc3a6949675effd2882e305c30e43dcc",
+  "shared_sha256": {
+    "skills/account-ledger/SKILL.md": "16d69b83b8feb59dd6528485cd1e87ef2b019a2a2ecc93ed78dc4e09bfe8e643",
+    "skills/operativo-orquestador/SKILL.md": "472615fd64229239093764fe29d6d2859f7bf580cfd4d2496b6372e473e7c34a",
+    "skills/operativo-orquestador/references/modulos.json": "6e97caf3691485f8f73fd8c2926419b9b5ba37f043fb2db859a4a9b432d0b2b9",
+    "skills/operativo-orquestador/scripts/kernel/arbitration.mjs": "8dc7b2bef0b8430e37afe801cb6f2f7f34b4c99248972640b9cd6623928884c6",
+    "skills/operativo-orquestador/scripts/kernel/executor.mjs": "699eff8f2be766297c5ea9351f3757b847451d0562a742d5a8ee8a80367a39cd",
+    "skills/operativo-orquestador/scripts/kernel/upgraders.mjs": "ae365edf745094a0eecf97c83db24e4b1bd425d008e18a1152eec17a08979761",
+    "skills/operativo-orquestador/scripts/check-turn-continuity.d.mts": "54d69338027b4cd30abb9a7c4ef54667d77d919b5b94047ea7b0c7996102eb7c",
+    "skills/operativo-orquestador/scripts/check-turn-continuity.mjs": "e6d99fbc8548fa1fb47d7155d90c338cac9df8ad65d07105a8af4191f7765967",
+    "skills/operativo-planificacion/scripts/plan-operativo.d.mts": "969448696b3458a0c4f28232da272bac65991fc7646f9f28dda56fe4dd16f8d4",
+    "skills/operativo-planificacion/scripts/plan-operativo.mjs": "5115a37f7ff50763a869d0b5f9b1f7faa0697fe803a1fa9b093d4c2ced98a0b8"
+  },
+  "source": "plugin-src",
+  "packaging": {
+    "site_only": [
+      "app",
+      "components",
+      "lib",
+      "worker"
+    ],
+    "excluded_from_public_example": [
+      "data",
+      "operator credentials",
+      "live ledgers and receipts"
+    ]
+  }
+}

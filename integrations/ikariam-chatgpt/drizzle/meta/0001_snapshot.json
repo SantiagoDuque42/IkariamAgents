@@ -1,0 +1,244 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "b15e9847-374d-4124-a38c-b08c2a5fae69",
+  "prevId": "058e20ed-fa50-473f-a068-970cb3150216",
+  "tables": {
+    "icariam_history": {
+      "name": "icariam_history",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "saved_at": {
+          "name": "saved_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "retention_eligible": {
+          "name": "retention_eligible",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "icariam_history_revisions": {
+          "name": "icariam_history_revisions",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "kind",
+            "record_id",
+            "revision DESC"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "icariam_records": {
+      "name": "icariam_records",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "generated": {
+            "as": "(json_extract(data, '$.status'))",
+            "type": "virtual"
+          }
+        },
+        "trade_partner": {
+          "name": "trade_partner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "generated": {
+            "as": "(CASE WHEN kind='trade' AND json_valid(json_extract(data,'$.content')) THEN json_extract(json_extract(data,'$.content'),'$.partner.key') END)",
+            "type": "virtual"
+          }
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "icariam_record_status": {
+          "name": "icariam_record_status",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "status",
+            "kind",
+            "record_id"
+          ],
+          "isUnique": false
+        },
+        "icariam_record_updated": {
+          "name": "icariam_record_updated",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "updated_at DESC",
+            "kind",
+            "record_id"
+          ],
+          "isUnique": false
+        },
+        "icariam_trade_partner": {
+          "name": "icariam_trade_partner",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "trade_partner"
+          ],
+          "isUnique": false,
+          "where": "kind='trade'"
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "icariam_records_owner_id_account_id_kind_record_id_pk": {
+          "columns": [
+            "owner_id",
+            "account_id",
+            "kind",
+            "record_id"
+          ],
+          "name": "icariam_records_owner_id_account_id_kind_record_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {
+      "icariam_history_revisions": {
+        "columns": {
+          "revision DESC": {
+            "isExpression": true
+          }
+        }
+      },
+      "icariam_record_updated": {
+        "columns": {
+          "updated_at DESC": {
+            "isExpression": true
+          }
+        }
+      }
+    }
+  }
+}

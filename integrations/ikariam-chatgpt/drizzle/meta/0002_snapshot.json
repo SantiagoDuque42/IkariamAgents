@@ -1,0 +1,948 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "tables": {
+    "icariam_turn_actions": {
+      "name": "icariam_turn_actions",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "turn_id": {
+          "name": "turn_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action_id": {
+          "name": "action_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "effect_key": {
+          "name": "effect_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "receipt": {
+          "name": "receipt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "turn_action_identity": {
+          "name": "turn_action_identity",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "idempotency_key"
+          ],
+          "isUnique": true,
+          "where": "status<>'cancelled_without_effect' OR json_type(payload,'$.attempt') IS NOT NULL OR json_type(payload,'$.history') IS NOT NULL"
+        },
+        "icariam_turn_pending": {
+          "name": "icariam_turn_pending",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "status",
+            "turn_id",
+            "action_id"
+          ],
+          "isUnique": false
+        },
+        "icariam_turn_effect": {
+          "name": "icariam_turn_effect",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "effect_key",
+            "status"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "icariam_turn_actions_owner_id_account_id_turn_id_icariam_turns_owner_id_account_id_turn_id_fk": {
+          "name": "icariam_turn_actions_owner_id_account_id_turn_id_icariam_turns_owner_id_account_id_turn_id_fk",
+          "tableFrom": "icariam_turn_actions",
+          "tableTo": "icariam_turns",
+          "columnsFrom": [
+            "owner_id",
+            "account_id",
+            "turn_id"
+          ],
+          "columnsTo": [
+            "owner_id",
+            "account_id",
+            "turn_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "icariam_turn_actions_owner_id_account_id_turn_id_action_id_pk": {
+          "columns": [
+            "owner_id",
+            "account_id",
+            "turn_id",
+            "action_id"
+          ],
+          "name": "icariam_turn_actions_owner_id_account_id_turn_id_action_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "turn_action_status": {
+          "name": "turn_action_status",
+          "value": "status IN ('selected','manual_pending','dispatch_pending','issued','unknown','confirmed','failed_no_effect','cancelled_without_effect')"
+        },
+        "turn_action_payload": {
+          "name": "turn_action_payload",
+          "value": "json_valid(payload)"
+        },
+        "turn_action_receipt": {
+          "name": "turn_action_receipt",
+          "value": "receipt IS NULL OR json_valid(receipt)"
+        }
+      }
+    },
+    "icariam_turn_guards": {
+      "name": "icariam_turn_guards",
+      "columns": {
+        "nonce": {
+          "name": "nonce",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ok": {
+          "name": "ok",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "turn_compare_and_swap": {
+          "name": "turn_compare_and_swap",
+          "value": "ok=1"
+        }
+      }
+    },
+    "icariam_history": {
+      "name": "icariam_history",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "saved_at": {
+          "name": "saved_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "retention_eligible": {
+          "name": "retention_eligible",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "icariam_history_revisions": {
+          "name": "icariam_history_revisions",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "kind",
+            "record_id",
+            "revision DESC"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "icariam_module_states": {
+      "name": "icariam_module_states",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "world": {
+          "name": "world",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "module_id": {
+          "name": "module_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "icariam_module_review": {
+          "name": "icariam_module_review",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "world",
+            "kind",
+            "status"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "icariam_module_states_owner_id_account_id_world_module_id_record_id_pk": {
+          "columns": [
+            "owner_id",
+            "account_id",
+            "world",
+            "module_id",
+            "record_id"
+          ],
+          "name": "icariam_module_states_owner_id_account_id_world_module_id_record_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "module_revision": {
+          "name": "module_revision",
+          "value": "revision>0"
+        },
+        "module_data": {
+          "name": "module_data",
+          "value": "json_valid(data)"
+        },
+        "module_kind": {
+          "name": "module_kind",
+          "value": "kind IN ('debugger_state','learning_case')"
+        }
+      }
+    },
+    "icariam_records": {
+      "name": "icariam_records",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "generated": {
+            "as": "(json_extract(data, '$.status'))",
+            "type": "virtual"
+          }
+        },
+        "trade_partner": {
+          "name": "trade_partner",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "generated": {
+            "as": "(CASE WHEN kind='trade' AND json_valid(json_extract(data,'$.content')) THEN json_extract(json_extract(data,'$.content'),'$.partner.key') END)",
+            "type": "virtual"
+          }
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "icariam_record_status": {
+          "name": "icariam_record_status",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "status",
+            "kind",
+            "record_id"
+          ],
+          "isUnique": false
+        },
+        "icariam_record_updated": {
+          "name": "icariam_record_updated",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "updated_at DESC",
+            "kind",
+            "record_id"
+          ],
+          "isUnique": false
+        },
+        "icariam_trade_partner": {
+          "name": "icariam_trade_partner",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "trade_partner"
+          ],
+          "isUnique": false,
+          "where": "kind='trade'"
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "icariam_records_owner_id_account_id_kind_record_id_pk": {
+          "columns": [
+            "owner_id",
+            "account_id",
+            "kind",
+            "record_id"
+          ],
+          "name": "icariam_records_owner_id_account_id_kind_record_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "icariam_reservations": {
+      "name": "icariam_reservations",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "turn_id": {
+          "name": "turn_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action_id": {
+          "name": "action_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "resource": {
+          "name": "resource",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "icariam_reservations_active": {
+          "name": "icariam_reservations_active",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "status",
+            "resource"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "icariam_reservations_owner_id_account_id_turn_id_action_id_icariam_turn_actions_owner_id_account_id_turn_id_action_id_fk": {
+          "name": "icariam_reservations_owner_id_account_id_turn_id_action_id_icariam_turn_actions_owner_id_account_id_turn_id_action_id_fk",
+          "tableFrom": "icariam_reservations",
+          "tableTo": "icariam_turn_actions",
+          "columnsFrom": [
+            "owner_id",
+            "account_id",
+            "turn_id",
+            "action_id"
+          ],
+          "columnsTo": [
+            "owner_id",
+            "account_id",
+            "turn_id",
+            "action_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "icariam_reservations_owner_id_account_id_turn_id_action_id_resource_pk": {
+          "columns": [
+            "owner_id",
+            "account_id",
+            "turn_id",
+            "action_id",
+            "resource"
+          ],
+          "name": "icariam_reservations_owner_id_account_id_turn_id_action_id_resource_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reservation_quantity": {
+          "name": "reservation_quantity",
+          "value": "quantity>0"
+        },
+        "reservation_status": {
+          "name": "reservation_status",
+          "value": "status IN ('held','settled','released')"
+        }
+      }
+    },
+    "icariam_turn_control": {
+      "name": "icariam_turn_control",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "icariam_turn_control_owner_id_account_id_pk": {
+          "columns": [
+            "owner_id",
+            "account_id"
+          ],
+          "name": "icariam_turn_control_owner_id_account_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "icariam_turn_evidence": {
+      "name": "icariam_turn_evidence",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "turn_id": {
+          "name": "turn_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "action_id": {
+          "name": "action_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "proof_key": {
+          "name": "proof_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "evidence_ref": {
+          "name": "evidence_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "observed_at": {
+          "name": "observed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "milestone": {
+          "name": "milestone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "icariam_turn_proof": {
+          "name": "icariam_turn_proof",
+          "columns": [
+            "owner_id",
+            "account_id",
+            "turn_id",
+            "action_id",
+            "proof_key"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "icariam_turn_evidence_owner_id_account_id_turn_id_action_id_icariam_turn_actions_owner_id_account_id_turn_id_action_id_fk": {
+          "name": "icariam_turn_evidence_owner_id_account_id_turn_id_action_id_icariam_turn_actions_owner_id_account_id_turn_id_action_id_fk",
+          "tableFrom": "icariam_turn_evidence",
+          "tableTo": "icariam_turn_actions",
+          "columnsFrom": [
+            "owner_id",
+            "account_id",
+            "turn_id",
+            "action_id"
+          ],
+          "columnsTo": [
+            "owner_id",
+            "account_id",
+            "turn_id",
+            "action_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "icariam_turn_evidence_owner_id_account_id_turn_id_action_id_sequence_pk": {
+          "columns": [
+            "owner_id",
+            "account_id",
+            "turn_id",
+            "action_id",
+            "sequence"
+          ],
+          "name": "icariam_turn_evidence_owner_id_account_id_turn_id_action_id_sequence_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "icariam_turns": {
+      "name": "icariam_turns",
+      "columns": {
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "turn_id": {
+          "name": "turn_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "world": {
+          "name": "world",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "turn_kind": {
+          "name": "turn_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "icariam_turn_running": {
+          "name": "icariam_turn_running",
+          "columns": [
+            "owner_id",
+            "account_id"
+          ],
+          "isUnique": true,
+          "where": "status IN ('open','arbitrated','awaiting_execution')"
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "icariam_turns_owner_id_account_id_turn_id_pk": {
+          "columns": [
+            "owner_id",
+            "account_id",
+            "turn_id"
+          ],
+          "name": "icariam_turns_owner_id_account_id_turn_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "turn_kind": {
+          "name": "turn_kind",
+          "value": "turn_kind IS NULL OR turn_kind IN ('interactive_turns','scheduled_turns')"
+        },
+        "turn_status": {
+          "name": "turn_status",
+          "value": "status IN ('open','arbitrated','awaiting_execution','partial','reconciled')"
+        },
+        "turn_revision": {
+          "name": "turn_revision",
+          "value": "revision>0"
+        },
+        "turn_snapshot": {
+          "name": "turn_snapshot",
+          "value": "snapshot IS NULL OR json_valid(snapshot)"
+        },
+        "turn_decision": {
+          "name": "turn_decision",
+          "value": "decision IS NULL OR json_valid(decision)"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {
+      "icariam_history_revisions": {
+        "columns": {
+          "revision DESC": {
+            "isExpression": true
+          }
+        }
+      },
+      "icariam_record_updated": {
+        "columns": {
+          "updated_at DESC": {
+            "isExpression": true
+          }
+        }
+      }
+    }
+  },
+  "id": "e1066e30-3ee7-412f-a41d-33c1869f04a9",
+  "prevId": "b15e9847-374d-4124-a38c-b08c2a5fae69"
+}

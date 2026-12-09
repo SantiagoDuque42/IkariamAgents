@@ -1,0 +1,247 @@
+.barbarian-expedition,
+.barbarian-section {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+
+.barbarian-expedition {
+  gap: 15px;
+}
+
+.barbarian-overview .card-head,
+.barbarian-section h3 {
+  margin-bottom: 0;
+}
+
+.barbarian-status {
+  flex: 0 1 auto;
+  padding: 6px 10px;
+  border: 1px solid #dfc9a7;
+  border-radius: 7px;
+  background: #fbf3e5;
+  color: #6f461f;
+  font-size: .85rem;
+}
+
+.barbarian-status[data-ready='true'] {
+  border-color: #b6d8c5;
+  background: #eef7f0;
+  color: #245637;
+}
+
+.barbarian-checks,
+.barbarian-grid,
+.barbarian-fields {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.barbarian-checks {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 14px;
+}
+
+.barbarian-checks > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f6f9f8;
+  color: var(--teal-strong);
+}
+
+.barbarian-checks > div[data-ready='true'] {
+  border-color: #b6d8c5;
+  background: #eef7f0;
+  color: #245637;
+}
+
+.barbarian-checks svg,
+.barbarian-clock svg {
+  flex: none;
+}
+
+.barbarian-checks dt {
+  font-size: .86rem;
+  font-weight: 750;
+}
+
+.barbarian-checks dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: .8rem;
+}
+
+.barbarian-grid,
+.barbarian-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.barbarian-grid {
+  gap: 14px;
+}
+
+.barbarian-grid .combat-army {
+  grid-area: auto;
+}
+
+.barbarian-fields input,
+.barbarian-fields select {
+  width: 100%;
+  min-width: 0;
+}
+
+.barbarian-rebuild {
+  display: grid;
+  gap: 9px;
+}
+
+.barbarian-clock,
+.barbarian-shortage,
+.barbarian-result {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #eef5f6;
+  color: var(--ink-strong);
+  font-size: .89rem;
+}
+
+.barbarian-clock {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+}
+
+.barbarian-shortage {
+  border-left: 3px solid #a96c32;
+  background: #fbf3e5;
+  color: #744a23;
+}
+
+.barbarian-loot,
+.barbarian-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 5px 9px;
+}
+
+.barbarian-loot > div,
+.barbarian-totals > div {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #f5f8f8;
+}
+
+.barbarian-loot dt,
+.barbarian-totals dt {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--muted);
+  font-size: .78rem;
+  font-weight: 650;
+}
+
+.barbarian-loot dd,
+.barbarian-totals dd {
+  margin: 0;
+  color: var(--ink-strong);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.02rem;
+  font-weight: 750;
+}
+
+.barbarian-action-row,
+.barbarian-confirm-army,
+.barbarian-source-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 9px;
+}
+
+.barbarian-confirm-army {
+  flex-wrap: nowrap;
+  align-items: start;
+  max-width: fit-content;
+  color: var(--ink);
+  font-size: .88rem;
+}
+
+.barbarian-confirm-army input {
+  flex: none;
+  margin-top: .22em;
+  accent-color: var(--teal-strong);
+}
+
+.barbarian-proposal {
+  display: grid;
+  gap: 8px;
+}
+
+.barbarian-proposal .button {
+  justify-self: start;
+}
+
+.barbarian-report > summary,
+.barbarian-levels > summary {
+  color: var(--ink-strong);
+  font-weight: 740;
+  cursor: pointer;
+  padding-block: 5px;
+}
+
+.barbarian-report > summary,
+.barbarian-levels > p,
+.barbarian-source-links {
+  margin-bottom: 8px;
+}
+
+.barbarian-levels .combat-table-wrap {
+  max-block-size: 420px;
+  overflow: auto;
+}
+
+.barbarian-levels thead {
+  position: sticky;
+  top: 0;
+}
+
+.barbarian-levels tr[data-selected='true'] {
+  background: #fbf3e5;
+}
+
+.barbarian-source-links {
+  margin-top: 11px;
+  font-size: .83rem;
+}
+
+@media (max-width: 800px) {
+  .barbarian-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .barbarian-overview .card-head {
+    flex-wrap: wrap;
+  }
+
+  .barbarian-checks > div {
+    align-items: start;
+    flex-direction: column;
+    padding: 7px;
+  }
+
+  .barbarian-loot,
+  .barbarian-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

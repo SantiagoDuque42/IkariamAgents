@@ -1,0 +1,170 @@
+.hostile-response,
+.hostile-section,
+.hostile-entry {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+
+.hostile-response {
+  gap: 15px;
+}
+
+.hostile-section > h3,
+.hostile-section .card-head {
+  margin-bottom: 0;
+}
+
+.hostile-section .card-head,
+.hostile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.hostile-fields,
+.hostile-armies {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.hostile-fields input,
+.hostile-fields select {
+  width: 100%;
+  min-width: 0;
+}
+
+.hostile-armies .combat-army,
+.hostile-entry .combat-army {
+  grid-area: auto;
+  margin: 0;
+}
+
+.hostile-check {
+  display: flex;
+  align-items: start;
+  gap: 7px;
+  color: var(--ink-strong);
+  font-size: .9rem;
+}
+
+.hostile-check input {
+  flex: none;
+  margin-top: .25em;
+  accent-color: var(--teal-strong);
+}
+
+.hostile-note,
+.hostile-plan {
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #d0e1e5;
+  border-radius: 8px;
+  background: #eef5f6;
+  color: var(--ink-strong);
+  font-size: .9rem;
+}
+
+.hostile-note {
+  display: flex;
+  align-items: start;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hostile-note svg {
+  flex: none;
+}
+
+.hostile-note[data-warning='true'] {
+  border-color: #e1ada4;
+  background: #f9eae6;
+  color: #792d24;
+  font-weight: 680;
+}
+
+.hostile-plan > p {
+  margin-top: 5px;
+}
+
+.hostile-plan .combat-table-wrap {
+  margin-top: 8px;
+}
+
+.hostile-fieldset,
+.hostile-entry {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.hostile-fieldset {
+  display: grid;
+  gap: 10px;
+}
+
+.hostile-fieldset legend,
+.hostile-entry summary,
+.hostile-report summary {
+  color: var(--ink-strong);
+  font-weight: 720;
+}
+
+.hostile-fieldset legend {
+  padding-inline: 4px;
+}
+
+.hostile-entry summary,
+.hostile-report summary {
+  cursor: pointer;
+}
+
+.hostile-entry[open] > summary,
+.hostile-entry > .hostile-fields,
+.hostile-entry > .combat-army,
+.hostile-report > summary {
+  margin-bottom: 9px;
+}
+
+.hostile-fieldset > .button {
+  justify-self: start;
+}
+
+.hostile-stock input {
+  width: 100%;
+  min-width: 5.25rem;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #f9fbfb;
+  color: var(--ink-strong);
+  text-align: right;
+  font: inherit;
+}
+
+.hostile-resource {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+@media (max-width: 720px) {
+  .hostile-armies {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 465px) {
+  .hostile-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hostile-stock th,
+  .hostile-stock td {
+    padding-inline: 5px;
+  }
+}

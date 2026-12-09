@@ -1,0 +1,39 @@
+{
+  "interface": {
+    "capabilities": [],
+    "category": "Other",
+    "defaultPrompt": null,
+    "developerName": "App developer",
+    "displayName": "Ikariam",
+    "longDescription": "Asistente privado de Ikariam: conocimiento contrastado, registro de cuenta y planificación del imperio.",
+    "shortDescription": "Asistente privado de Ikariam: conocimiento contrastado, registro de cuenta y planificación del imperio."
+  },
+  "name": "ikariam-operations-reference",
+  "version": "2.0.0",
+  "description": "Asistente privado de Ikariam: conocimiento contrastado, registro de cuenta y planificación del imperio.",
+  "author": {
+    "name": "App developer"
+  },
+  "keywords": [
+    "ikariam",
+    "icariam",
+    "estrategia",
+    "recursos",
+    "ciudades",
+    "logística",
+    "operaciones",
+    "modular",
+    "spy",
+    "diplomat",
+    "general",
+    "investigator",
+    "shipper",
+    "worldlord",
+    "mayor",
+    "executor",
+    "aprendizaje",
+    "evidencia",
+    "validación"
+  ],
+  "skills": "./skills"
+}

@@ -1,0 +1,16 @@
+---
+name: operativo-orquestador
+description: "Abre, reanuda y coordina turnos de Ikariam con arbitraje, preflight, recibos y reservas del servidor."
+---
+
+# ORQUESTRADOR
+
+Utiliza las herramientas de turno tanto en una sesión interactiva como en una programada. Una consulta estratégica o una simulación se resuelve con los datos del plan y conserva su alcance.
+
+1. Abre o recupera el turno con `open_turn`, la cuenta y un `turn_id` estable. Consulta `get_turn_context` al abrir y al reanudar. Conserva la revisión devuelta y sigue `next_step`. `guidance` indica la referencia del área y las lecturas proyectadas; en caso de acción seleccionada abre solo el detalle de su ID. Cuando falte el ID del turno anterior, busca el contexto de la cuenta antes de abrir otro.
+2. Verifica cuenta, mundo y evidencia de la sesión cuando proceda. Usa el contexto compacto, las reglas vigentes de la cuenta y las referencias del área pertinente. Recoge observaciones fechadas con su procedencia. En la apertura comprueba las diarias según el horario configurado, las noticias del Intendente, las ofertas culturales si se enciende su consejero y las operaciones pendientes. Una petición exclusiva delimita las vistas pertinentes. Contrasta cada nueva lectura con la previsión previa y el movimiento correspondiente antes de usarla como saldo disponible.
+3. Reúne las propuestas aplicables del plan vigente, sus dependencias y presupuestos observados en el mismo corte. Si el snapshot v1 ya está en un informe o nota, pasa su `snapshot_ref` con revisión para evitar reenviarlo. Llama a `arbitrate` con el corte, la solicitud y la revisión actual. Al cambiar una observación material vuelve a arbitrar. Las guías de dominio se abren al resolver esa acción concreta. GENERAL conserva las dos oleadas de globos y DIPLOMAT la conciliación de tratados entrantes.
+4. Antes de entregar una orden seleccionada, llama a `preflight`. Respeta el modo que resulte de la autorización vigente para esa cuenta y mundo. Un turno operativo de una cuenta ya autorizada puede ejecutar las acciones cubiertas con sesión verificada. Las cuentas nuevas comienzan en modo manual. Un gasto, mensaje o acto con autorización específica exige la evidencia correspondiente.
+5. Con preflight favorable, llama a `record_attempt` con la revisión actual antes de entregar la instrucción o usar el control final. Espera confirmación de persistencia. Para entrega manual, indica ciudad, destino, cantidades y comprobante esperado. Registra el resultado con `record_receipt` y la evidencia observada. Un clic incierto o un intento previo pendiente exige conciliación con la cola, el movimiento, el mensaje o el informe antes de otro despacho equivalente.
+6. Relee el contexto tras una interrupción o conflicto de revisión. Si aparece un compromiso antiguo sin resolver, recupera su referencia con `get_account` por registro exacto y coteja su efecto. Conserva los bloqueos hasta acreditarlos. Si el servicio de turno no responde, puedes seguir recogiendo evidencia. Las escrituras operativas y despachos esperan la validación del servidor.
+7. Termina con `close_turn` y la última revisión. Anota en el diario el resultado observado, compromisos pendientes, bloqueos y próxima ventana. Deja los incidentes y diferencias de previsión para la revisión de aprendizaje separada.
