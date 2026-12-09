@@ -136,13 +136,15 @@ const schemas={
  calculate:calcs
 };
 // Convert our deliberately small Zod subset to JSON Schema for MCP discovery.
+// Advertised schemas omit sanity caps (|bound| >= 1e6) and empty required lists; Zod still enforces them.
+const SANITY_BOUND=1e6;
 function jschema(s){
  const d=s._def,t=d.typeName;
  if(t==='ZodOptional'||t==='ZodDefault'||t==='ZodNullable'){const x=jschema(d.innerType);return t==='ZodNullable'?{anyOf:[x,{type:'null'}]}:x;}
  if(t==='ZodEffects')return jschema(d.schema);
- if(t==='ZodObject'){const shape=d.shape();return {type:'object',properties:Object.fromEntries(Object.entries(shape).map(([k,v])=>[k,jschema(v)])),required:Object.entries(shape).filter(([,v])=>!v.isOptional()).map(([k])=>k),additionalProperties:false};}
+ if(t==='ZodObject'){const shape=d.shape();const required=Object.entries(shape).filter(([,v])=>!v.isOptional()).map(([k])=>k);return {type:'object',properties:Object.fromEntries(Object.entries(shape).map(([k,v])=>[k,jschema(v)])),...(required.length?{required}:{}),additionalProperties:false};}
  if(t==='ZodString'){const out={type:'string'};for(const c of d.checks||[]){if(c.kind==='min')out.minLength=c.value;if(c.kind==='max')out.maxLength=c.value;if(c.kind==='regex')out.pattern=c.regex.source;if(c.kind==='datetime')out.format='date-time';}return out;}
- if(t==='ZodNumber'){const out={type:(d.checks||[]).some(c=>c.kind==='int')?'integer':'number'};for(const c of d.checks||[]){if(c.kind==='min')out[c.inclusive?'minimum':'exclusiveMinimum']=c.value;if(c.kind==='max')out[c.inclusive?'maximum':'exclusiveMaximum']=c.value;}return out;}
+ if(t==='ZodNumber'){const out={type:(d.checks||[]).some(c=>c.kind==='int')?'integer':'number'};for(const c of d.checks||[]){if(Math.abs(c.value)>=SANITY_BOUND)continue;if(c.kind==='min')out[c.inclusive?'minimum':'exclusiveMinimum']=c.value;if(c.kind==='max')out[c.inclusive?'maximum':'exclusiveMaximum']=c.value;}return out;}
  if(t==='ZodBoolean')return {type:'boolean'};
  if(t==='ZodEnum')return {type:'string',enum:d.values};
  if(t==='ZodLiteral')return {type:typeof d.value,const:d.value};
