@@ -1,0 +1,21 @@
+{
+  "server": "s74-es",
+  "observedAt": "2026-01-01T00:00:00Z",
+  "complete": false,
+  "players": [
+    [
+      "Comerciante de ejemplo",
+      "DEMO"
+    ]
+  ],
+  "cities": [
+    [
+      "Comerciante de ejemplo",
+      "DEMO",
+      "Puerto de ejemplo",
+      17,
+      26,
+      "2026-01-01T00:00:00Z"
+    ]
+  ]
+}

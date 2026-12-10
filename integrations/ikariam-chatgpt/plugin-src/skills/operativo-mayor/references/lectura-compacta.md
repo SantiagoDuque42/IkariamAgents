@@ -1,0 +1,16 @@
+# Lectura compacta de ciudad y flota
+
+Usar [lectura-compacta.mjs](../scripts/lectura-compacta.mjs) sobre **Mostrar ciudad** en la pestaña autenticada. El lector comprueba cuenta, servidor, ciudad seleccionada, ID de Intendencia y reloj visible. Recoge los cinco recursos, la cola visible, parcelas y contador mercante en una evaluación. La flota es dato de cuenta. Recursos, edificios y cola pertenecen a la ciudad.
+
+## Uso en el turno
+
+1. Ejecutar `leerCiudadCompacta(tab, {ficha, ciudad, anterior})` en la ciudad ya necesaria para el plan. Pasar `knownBuildings` y `knownPositions` por separado desde la ficha y el inventario previo. La ficha contiene `account_id`, `cuenta`, `mundo` y `servidor`. La ciudad contiene `id`, `name`, `x` e `y`.
+2. El modo predeterminado `compacta` lee el DOM e intenta el respaldo si faltan identidad, recursos o flota. Para exigir inventario completo en una visita dedicada, pasar `requerirInventario: true`. Una cola cerrada queda pendiente hasta abrir su lista si la decisión la necesita. `modo: 'ax'` selecciona el respaldo directamente. Si el host distingue el formato de accesibilidad, se puede proporcionar `capturarAX(tab)` como adaptador.
+3. Usar `modo: 'sombra'` para investigar cambios en el marcado o discrepancias. Recoger ambos lectores sobre la misma vista y cotejar stocks, flota, niveles de cola y parcelas. Anotar desfase, discrepancias y faltantes. Durante la comparación `inventario_vigente` reutiliza el lote del lector de accesibilidad si se pudo capturar en la misma llamada.
+4. Pasar como `anterior` el corte de referencia ya conciliado del mismo ámbito y método, o iniciar sin base. Compartir `resumenLecturaCiudad(resultado)` con el modelo y retener el lote bajo `inventario_vigente` para la [entrega existente](entregas.md). `base_id` identifica la referencia del resumen. Solo avanzar la referencia en el registro propio tras conciliar la revisión vigente y los campos comprobados. Si cambia la revisión entre lectura y guardado, contrastar fechas y repetir la conciliación sobre la última revisión.
+5. Si un campo se comprobó con el mismo valor, conservar la nueva hora de observación. Si faltó, mantener el valor y la fecha previos. Un cero observado es válido. Conservar la precisión de las duraciones de cola mostradas. Un objetivo de cola y una ETA mantienen su propio estado hasta que haya evidencia de ejecución.
+6. Usar [la apertura conjunta](inicio-turno.md) cuando la vista de ciudad ya esté activa antes de abrir Intendente. Conservar cada lote y reloj. Para el Depósito, usar su panel de mercancías y su hora propia. Para movimientos, usar la lectura de flota de SHIPPER y el cursor del Intendente. Una fila ausente en una consulta parcial deja pendiente su conciliación.
+
+En cada turno, enviar el resumen una sola vez. Comparar bytes de DOM, accesibilidad y resumen, llamadas, duración, campos evaluados y respaldos. Medir aparte los bytes de las respuestas efectivamente enviadas al modelo, incluidos reintentos. Anotar tokens solo cuando se puedan atribuir al turno. El ahorro de una vista no representa el de todas las lecturas del ciclo.
+
+En una discrepancia relevante en cualquier ciudad, volver al lector de accesibilidad para la vista afectada y preservar las fechas e identificadores de los lotes ya conciliados.
